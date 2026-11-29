@@ -1260,10 +1260,25 @@ const World = {
             }
           }
         }
-        /* Lv3+ 路口路灯：灯杆 + 夜光灯头 */
-        if (!t.bridge && this._city.level >= 3 && (t._rk === 'cross' || t._rk === 'tjunction')) {
-          this._pushBox(solidM, solidC, wx + 0.33, 0.32, wz + 0.33, 0.05, 0.56, 0.05, 0, '#3f444a');
-          this._pushBox(neonM, neonC, wx + 0.33, 0.64, wz + 0.33, 0.13, 0.09, 0.13, 0, '#ffe9a0');
+        /* 路旁路灯：沿路外缘交错布置，避开建筑与水面；桥上装在护栏边 */
+        const lampSides = [
+          [0, -1, 0, -0.45, false],
+          [0, 1, 0, 0.45, false],
+          [-1, 0, -0.45, 0, true],
+          [1, 0, 0.45, 0, true],
+        ];
+        for (const [dx, dy, lx, lz, alongX] of lampSides) {
+          const nb = this._city.tile(t.x + dx, t.y + dy);
+          if (nb && (nb.road || nb.bld || nb.hold)) continue;
+          if (!t.bridge && nb && nb.terrain === T_WATER) continue;
+          const along = alongX ? t.x : t.y;
+          const parity = ((along % 2) + 2) % 2;
+          if (parity !== ((dx > 0 || dy > 0) ? 1 : 0)) continue;
+          const px = wx + lx, pz = wz + lz;
+          const baseY = t.bridge ? 0.25 : 0.1;
+          this._pushBox(solidM, solidC, px, baseY + 0.03, pz, 0.12, 0.06, 0.12, 0, '#8b8578');
+          this._pushBox(solidM, solidC, px, baseY + 0.3, pz, 0.055, 0.5, 0.055, 0, '#3f444a');
+          this._pushBox(neonM, neonC, px, baseY + 0.57, pz, 0.15, 0.1, 0.15, 0, '#ffe9a0');
         }
         if (t.bridge) {
           const ns = t._bd === 'NS';

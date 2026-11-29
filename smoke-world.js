@@ -97,8 +97,16 @@ const result = C(`(() => {
   /* 重新放医院保证招牌渲染 */
   const hs = city.tiles.find(t => !t.road && !t.bld && !t.hold && t.terrain === 0 && city.canPlace('hospital', t.x, t.y).ok);
   city.place('hospital', hs.x, hs.y, true);
-  /* 全渲染入口 */
+  /* 全渲染入口（同时统计路旁路灯灯头） */
+  let lampHeads = 0;
+  const origPush = World._pushBox;
+  World._pushBox = function(mats, cols, x, y, z, w, h, d, ry, col) {
+    if (col === '#ffe9a0' && w === 0.15 && h === 0.1 && d === 0.15) lampHeads++;
+    return origPush.apply(this, arguments);
+  };
   World.syncCity();
+  World._pushBox = origPush;
+  if (lampHeads < 4) throw new Error('路旁路灯数量不足: ' + lampHeads);
   World.syncOverlay([[1, 1]], [[2, 2]], [[3, 3]]);
   World.setFlash(4, 4); World.updateFlash(0.1);
   World.syncCars([]); World.syncPlanes([]); World.syncCitizens([], 1);
@@ -110,6 +118,6 @@ const result = C(`(() => {
   const signs = signKeys.map(k => World.meshes[k].thinInstanceCount);
   if (signs.some(n => n < 1)) throw new Error('招牌实例缺失: ' + signKeys.join('/') + ' = ' + signs.join('/'));
   if (World.meshes.roadShoulder) throw new Error('路肩应已移除');
-  return 'OK: 多格放置 ' + placed.join(' ') + '; 推平整体拆除通过; 招牌实例数=' + signs.join('/');
+  return 'OK: 多格放置 ' + placed.join(' ') + '; 推平整体拆除通过; 招牌实例数=' + signs.join('/') + '; 路灯=' + lampHeads;
 })()`);
 console.log(result);
