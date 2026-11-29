@@ -13,7 +13,7 @@
     --blue: #4aa8ff;
     --text: #e8ecf2;
     --text-dim: #b6c0cf;
-    --text-mute: #8b96a8;
+    --text-mute: #97a2b4;
     /* 表面 */
     --panel: rgba(16, 20, 28, 0.88);
     --panel-2: rgba(255,255,255,0.055);
@@ -42,7 +42,7 @@
   .card {
     background: var(--panel); border: 1px solid var(--border);
     border-radius: var(--r-lg); backdrop-filter: blur(8px);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
   }
   button { font-family: inherit; color: var(--text); background: rgba(255,255,255,0.07); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; transition: background .12s, border-color .12s, transform .12s; }
   button:hover { background: rgba(255,255,255,0.14); border-color: var(--border-strong); }
@@ -93,7 +93,11 @@
   #speedBox button { width: 30px; height: 26px; font-size: var(--fs-md); padding: 0; }
   #speedBox button.active { background: rgba(255,207,94,.22); border-color: var(--gold); }
   #topBtns { display: flex; gap: 4px; padding-left: 8px; border-left: 1px solid var(--border); }
-  #topBtns button { width: 30px; height: 27px; padding: 0; font-size: var(--fs-md); }
+  #topBtns button { width: 30px; height: 27px; padding: 0; font-size: var(--fs-md); position: relative; }
+  #topBtns button.badge::after {
+    content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--red); box-shadow: 0 0 0 2px rgba(16,20,28,.9);
+  }
 
   /* ---------- 底部工具栏 ---------- */
   #toolbar {
@@ -140,8 +144,14 @@
   #minimap { width: 148px; height: 148px; display: block; image-rendering: pixelated; border-radius: var(--r-sm); cursor: crosshair; }
   #minimapTitle { font-size: var(--fs-xs); color: var(--text-mute); text-align: center; margin-top: 4px; }
 
-  /* ---------- 悬停信息 ---------- */
-  #tooltip { left: 12px; bottom: 12px; padding: 9px 12px; font-size: var(--fs-md); line-height: 1.6; max-width: 330px; pointer-events: none; white-space: pre-line; display: none; color: var(--text-dim); }
+  /* ---------- 悬停信息（跟随鼠标） ---------- */
+  #tooltip {
+    position: fixed; left: 0; top: 0; z-index: 22;
+    padding: 9px 12px; font-size: var(--fs-md); line-height: 1.6;
+    max-width: 300px; pointer-events: none; white-space: pre-line; display: none;
+    color: var(--text-dim); background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--r-md); backdrop-filter: blur(8px); box-shadow: var(--shadow-sm);
+  }
   #tooltip .tt-title { color: var(--gold); font-weight: 700; font-size: var(--fs-base); margin-bottom: 2px; }
 
   /* ---------- 右侧面板 ---------- */
@@ -159,7 +169,11 @@
   .panel input[type=range] { width: 100%; accent-color: var(--gold); }
   .hbarRow { margin: 5px 0; }
   .hbarRow .hl { display: flex; justify-content: space-between; font-size: var(--fs-sm); margin-bottom: 2px; color: var(--text-dim); }
-  .hbarRow .hbar { height: 7px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+  .hbarRow .hbar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; position: relative; }
+  .hbarRow .hbar::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0,0,0,.28) 7px 8px);
+  }
   .hbarRow .hfill { height: 100%; border-radius: 2px; transition: width .5s; }
   .hf-edu { background: #59d95c; } .hf-health { background: #ff7a9a; } .hf-safety { background: #4aa8ff; }
   .hf-leisure { background: #9fce6a; } .hf-pol { background: #a88f50; } .hf-cong { background: #ff6a4a; }
@@ -171,6 +185,17 @@
   .achItem .an { font-weight: 700; }
   .achItem .ad { color: var(--text-mute); }
   .achItem .ab { margin-left: auto; color: var(--gold); white-space: nowrap; }
+
+  /* ---------- 月报 ---------- */
+  #monthBrief {
+    right: 12px; bottom: 190px; width: 230px; padding: 11px 13px;
+    display: none; z-index: 18; animation: panelIn .18s ease-out;
+  }
+  #monthBrief.show { display: block; }
+  #monthBrief h4 { font-size: var(--fs-base); color: var(--gold); margin-bottom: 5px; font-weight: 700; }
+  #monthBrief .mb-row { display: flex; justify-content: space-between; font-size: var(--fs-md); padding: 2px 0; }
+  #monthBrief .mb-row span:first-child { color: var(--text-dim); }
+  #monthBrief .mb-row b { font-variant-numeric: tabular-nums; }
 
   /* ---------- Toast ---------- */
   #toasts { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
@@ -206,6 +231,9 @@
   .modal .closeRow { text-align: center; margin-top: 14px; }
   .modal .closeRow button { padding: 6px 26px; font-size: var(--fs-base); }
   .kbd { display: inline-block; background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 6px; font-size: var(--fs-sm); margin: 0 2px; }
+  .stepDots { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
+  .stepDots i { width: 18px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.18); }
+  .stepDots i.on { background: var(--gold); }
 
   #fps { position: absolute; left: 12px; top: 10px; font-size: var(--fs-xs); color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
 
@@ -348,21 +376,32 @@
 <!-- Toast -->
 <div id="toasts" class="hud"></div>
 
-<!-- 开局弹窗 -->
+<!-- 开局弹窗：三步引导 -->
 <div class="modalWrap" id="modalStart">
   <div class="modal card">
-    <h1>方块市长</h1>
-    <div class="sub">B L O C K &nbsp; M A Y O R</div>
-    <p>市长您好！这片河谷荒野就是您的城市蓝图。</p>
-    <p class="hint">
-      🛣️ 先铺<b>道路</b>，再涂<b>住宅/商业/工业分区</b>——楼房会在邻路的分区上自动长出来（需要<b>电厂 + 水厂</b>供电供水）。<br>
-      🏫 建设<b>学校、医院、警察局、消防局、公园</b>提升幸福度与地价。<br>
-      🚗 车流会真实寻路，拥堵会拉低幸福度——修平行路疏解交通。<br>
-      🔥 小心火灾蔓延，消防覆盖是唯一解药。
-    </p>
-    <p style="margin-top:10px">给你的城市起个名字：</p>
-    <input type="text" id="cityNameInput" value="阳光河谷" maxlength="12">
-    <button class="bigBtn" id="btnStart">就 职 开 市</button>
+    <div class="stepDots"><i class="on"></i><i></i><i></i></div>
+    <div class="step" data-step="1">
+      <h1>方块市长</h1>
+      <div class="sub">B L O C K &nbsp; M A Y O R</div>
+      <p>市长您好！这片河谷荒野就是您的城市蓝图。</p>
+      <p class="hint">先给你的城市起个名字。</p>
+      <input type="text" id="cityNameInput" value="阳光河谷" maxlength="12">
+      <button class="bigBtn" id="btnStep1">下 一 步</button>
+    </div>
+    <div class="step" data-step="2" style="display:none">
+      <h1 style="font-size:18px">第一步 · 修路</h1>
+      <div class="sub" style="letter-spacing:2px">道 路 是 城 市 的 血 脉</div>
+      <p>按 <span class="kbd">1</span> 选择道路，按住左键在草地上拖画。建筑必须<b>邻路</b>，水电也沿路网传播。</p>
+      <p class="hint">初始道路已经铺在市政厅门前，从那里向外延伸即可。</p>
+      <button class="bigBtn" id="btnStep2">下 一 步</button>
+    </div>
+    <div class="step" data-step="3" style="display:none">
+      <h1 style="font-size:18px">第二步 · 通电通水，涂分区</h1>
+      <div class="sub" style="letter-spacing:2px">楼 房 会 自 己 长 出 来</div>
+      <p><span class="kbd">A</span> 火电厂、<span class="kbd">D</span> 水厂要建在路边；再用 <span class="kbd">Q</span> 涂住宅区，邻路且通水电的空地会自动长楼。</p>
+      <p class="hint">学校、医院、公园提升幸福度；消防局能阻止火灾蔓延。</p>
+      <button class="bigBtn" id="btnStart">就 职 开 市</button>
+    </div>
   </div>
 </div>
 
@@ -383,7 +422,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=22"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=23"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -395,14 +434,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=22"></script>
-<script src="js/audio.js?v=22"></script>
-<script src="js/city.js?v=22"></script>
-<script src="js/traffic.js?v=22"></script>
-<script src="js/models.js?v=22"></script>
-<script src="js/world.js?v=22"></script>
-<script src="js/fx.js?v=22"></script>
-<script src="js/ui.js?v=22"></script>
-<script src="js/main.js?v=22"></script>
+<script src="js/system.js?v=23"></script>
+<script src="js/audio.js?v=23"></script>
+<script src="js/city.js?v=23"></script>
+<script src="js/traffic.js?v=23"></script>
+<script src="js/models.js?v=23"></script>
+<script src="js/world.js?v=23"></script>
+<script src="js/fx.js?v=23"></script>
+<script src="js/ui.js?v=23"></script>
+<script src="js/main.js?v=23"></script>
 </body>
 </html>

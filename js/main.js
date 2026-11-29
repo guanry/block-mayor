@@ -176,6 +176,7 @@ const Main = {
 
     window.addEventListener('pointerup', e => {
       this._drag = null;
+      UI.updatePaintCost(0);
       /* 拖画/点击结束后立刻刷新悬停预览，清掉停留在旧位置的绿/红块 */
       this._lastHover = 0;
       const p = this._lastClient;
@@ -213,14 +214,18 @@ const Main = {
     const key = t.x + ',' + t.y;
     if (painted.has(key)) return;
     painted.add(key);
-    this.applyTool(t.x, t.y);
+    if (this.applyTool(t.x, t.y) && this._drag) {
+      this._drag.okCount = (this._drag.okCount || 0) + 1;
+      const T = TOOLS[this.tool];
+      UI.updatePaintCost(this._drag.okCount, this._drag.okCount * T.cost);
+    }
   },
 
   /* 悬停：预览 + 信息（不节流——节流会丢掉最后一次 move，预览停在旧位置，看起来像"点偏了"） */
   hover(px, py) {
     const t = World.pickTile(px, py);
     if (!t) { this.clearOverlay(); UI.showTooltip(''); return; }
-    UI.showTooltip(this.city.tileInfo(t.x, t.y));
+    UI.showTooltip(this.city.tileInfo(t.x, t.y), px, py);
     if (!this.tool) { this.clearOverlay(); return; }
     const T = TOOLS[this.tool];
     const okList = [], badList = [];
@@ -354,6 +359,16 @@ const Main = {
     UI.refreshRCI(city);
     UI.noteMonthEnd(city);
     UI.drainEvents(city);
+    /* 每季度一份月报（不打断操作） */
+    const popDelta = st.pop - (this._prevPop === undefined ? st.pop : this._prevPop);
+    this._prevPop = st.pop;
+    if (city.month % 3 === 0) {
+      UI.showMonthBrief({
+        date: `${city.year}.${String(city.month).padStart(2, '0')}`,
+        income: Math.round(st.income), expense: Math.round(st.expense), net: Math.round(st.net),
+        pop: st.pop, popDelta,
+      });
+    }
     AudioSys.play('month');
     /* 城市进化：彩屑 + 音效 + 视觉升级 */
     if (city._levelChanged) {

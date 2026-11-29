@@ -28,6 +28,7 @@ const UI = {
       toasts: $('toasts'),
       modalStart: $('modalStart'), modalHelp: $('modalHelp'),
       cityNameInput: $('cityNameInput'), btnStart: $('btnStart'), btnHelpClose: $('btnHelpClose'),
+      btnStep1: $('btnStep1'), btnStep2: $('btnStep2'),
       incR: $('incR'), incC: $('incC'), incI: $('incI'), incT: $('incT'), expT: $('expT'), netT: $('netT'),
       vEdu: $('vEdu'), vHealth: $('vHealth'), vSafety: $('vSafety'), vLeisure: $('vLeisure'), vPol: $('vPol'), vCong: $('vCong'),
       bEdu: $('bEdu'), bHealth: $('bHealth'), bSafety: $('bSafety'), bLeisure: $('bLeisure'), bPol: $('bPol'), bCong: $('bCong'),
@@ -142,6 +143,17 @@ const UI = {
       e.taxLabel.textContent = e.taxSlider.value;
       this.refreshBudget();
     });
+    /* 开局三步引导 */
+    const goStep = n => {
+      document.querySelectorAll('#modalStart .step').forEach(s => {
+        s.style.display = (+s.dataset.step === n) ? 'block' : 'none';
+      });
+      document.querySelectorAll('#modalStart .stepDots i').forEach((d, i) => d.classList.toggle('on', i === n - 1));
+      if (n === 1) e.cityNameInput.focus();
+    };
+    if (e.btnStep1) e.btnStep1.addEventListener('click', () => { AudioSys.play('click'); goStep(2); });
+    if (e.btnStep2) e.btnStep2.addEventListener('click', () => { AudioSys.play('click'); goStep(3); });
+    goStep(1);
     e.btnStart.addEventListener('click', () => this.startGame());
     e.cityNameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') this.startGame(); });
     /* 面板关闭按钮 */
@@ -151,14 +163,6 @@ const UI = {
         if (p) p.classList.remove('show');
         AudioSys.play('click');
       });
-    });
-    /* 小地图点击跳转 */
-    e.minimap.addEventListener('click', ev => {
-      const r = e.minimap.getBoundingClientRect();
-      const gx = Math.floor((ev.clientX - r.left) / r.width * MAP_W);
-      const gy = Math.floor((ev.clientY - r.top) / r.height * MAP_H);
-      World.focusTile(gx, gy);
-      AudioSys.play('click');
     });
   },
 
@@ -223,6 +227,24 @@ const UI = {
     const emp = Math.round(city.stats.employment * 100);
     e.empVal.textContent = emp + '%';
     e.empVal.style.color = emp >= 85 ? 'var(--green)' : emp >= 60 ? 'var(--gold)' : 'var(--red)';
+    /* 功能按钮告警红点：缺电 / 缺水 / 高失业 */
+    const sup = this.supplyCaps(city);
+    const warn = city.stats.powerUse > sup.powerCap + 0.01 ||
+                 city.stats.waterUse > sup.waterCap + 0.01 ||
+                 (city.stats.pop >= 100 && city.stats.unemployment > 0.3);
+    if (e.btnStats) e.btnStats.classList.toggle('badge', warn);
+  },
+
+  /* 发电/供水容量（扫全图建筑，低频调用） */
+  supplyCaps(city) {
+    let powerCap = 0, waterCap = 0;
+    for (const t of city.tiles) {
+      const b = t.bld;
+      if (!b || b.offline > 0) continue;
+      if (TOOLS[b.type] && TOOLS[b.type].power) powerCap += TOOLS[b.type].power;
+      if (b.type === 'water_plant') waterCap += TOOLS.water_plant.water;
+    }
+    return { powerCap, waterCap };
   },
 
   refreshRCI(city) {
@@ -283,12 +305,7 @@ const UI = {
       setBar(e.bCong, d.congestion, e.vCong);
     }
     let powerCap = 0, waterCap = 0;
-    for (const t of c.tiles) {
-      const b = t.bld;
-      if (!b || b.offline > 0) continue;
-      if (TOOLS[b.type] && TOOLS[b.type].power) powerCap += TOOLS[b.type].power;
-      if (b.type === 'water_plant') waterCap += TOOLS.water_plant.water;
-    }
+    ({ powerCap, waterCap } = this.supplyCaps(c));
     e.powerT.textContent = `${Math.round(c.stats.powerUse)} / ${powerCap}`;
     e.powerT.style.color = c.stats.powerUse > powerCap ? 'var(--red)' : 'var(--text)';
     e.waterT.textContent = `${Math.round(c.stats.waterUse)} / ${waterCap}`;
@@ -355,31 +372,78 @@ const UI = {
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 450); }, 4200);
   },
 
-  /* ---------- Tooltip ---------- */
-  showTooltip(text) {
+  /* ---------- Tooltip（跟随鼠标） ---------- */
+  showTooltip(text, x, y) {
     const tt = this.els.tooltip;
     if (!text) { tt.style.display = 'none'; return; }
     const lines = text.split('\n');
     tt.innerHTML = `<div class="tt-title">${lines[0]}</div>` + lines.slice(1).join('<br>');
     tt.style.display = 'block';
+    const w = tt.offsetWidth, h = tt.offsetHeight;
+    let left = (x || 0) + 16, top = (y || 0) + 18;
+    if (left + w > window.innerWidth - 8) left = (x || 0) - w - 14;
+    if (top + h > window.innerHeight - 8) top = (y || 0) - h - 14;
+    tt.style.left = Math.max(8, left) + 'px';
+    tt.style.top = Math.max(8, top) + 'px';
   },
 
-  /* ---------- 小地图 ---------- */
+  /* 拖画费用实时显示（n=0 恢复单价） */
+  updatePaintCost(n, total) {
+    const ti = this.els.toolInfo;
+    if (!ti) return;
+    const cost = ti.querySelector('.ti-cost');
+    if (!cost) return;
+    const T = Main.tool && TOOLS[Main.tool];
+    if (!T) return;
+    if (!n) {
+      const unit = T.shape === 'building' ? '' : '/格';
+      const up = T.upkeep ? ` · 维护 ¥${T.upkeep}/月` : '';
+      cost.textContent = `建造 ¥${T.cost}${unit}${up}`;
+      return;
+    }
+    cost.textContent = `已画 ${n} 格 · ¥${total.toLocaleString('en-US')}`;
+  },
+
+  /* 月结简报（低频，不打断操作） */
+  showMonthBrief(info) {
+    let el = document.getElementById('monthBrief');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'monthBrief';
+      el.className = 'hud card';
+      document.body.appendChild(el);
+    }
+    const nc = info.net >= 0 ? 'var(--green)' : 'var(--red)';
+    const pc = info.popDelta >= 0 ? 'var(--green)' : 'var(--red)';
+    el.innerHTML = `<h4>📅 ${info.date} 月报</h4>
+      <div class="mb-row"><span>收入</span><b style="color:var(--green)">+¥${info.income.toLocaleString('en-US')}</b></div>
+      <div class="mb-row"><span>支出</span><b style="color:var(--red)">−¥${info.expense.toLocaleString('en-US')}</b></div>
+      <div class="mb-row"><span>结余</span><b style="color:${nc}">${info.net >= 0 ? '+' : '−'}¥${Math.abs(info.net).toLocaleString('en-US')}</b></div>
+      <div class="mb-row"><span>人口</span><b>${info.pop.toLocaleString('en-US')} <span style="color:${pc}">(${info.popDelta >= 0 ? '+' : ''}${info.popDelta})</span></b></div>`;
+    el.classList.add('show');
+    clearTimeout(this._mbTimer);
+    this._mbTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  },
+
+  /* ---------- 小地图 2.0：分层着色 + 视野框 + 拖拽 ---------- */
   drawMinimap(city, heat) {
-    const ctx = this.mmCtx, S = 148, n = MAP_W;
+    const mm = this.els.minimap;
+    const ctx = this.mmCtx, S = mm.width, n = MAP_W;
     const px = S / n;
     const M = PALETTE.minimap;
-    ctx.fillStyle = '#10141f';
+    ctx.fillStyle = '#0b0f17';
     ctx.fillRect(0, 0, S, S);
     for (let y = 0; y < MAP_H; y++) {
       for (let x = 0; x < n; x++) {
         const t = city.tiles[y * n + x];
-        let c = M.grass;
-        if (t.bld) c = t.bld.type === 'ruin' ? M.ruin : (t.bld.zone ? M.bld : M.bld);
-        else if (t.road) c = heat && t.congestion > 0.25 ? M.burning : M.road;
-        else if (t.zone) c = M[['', 'R', 'C', 'I'][t.zone]];
-        else if (t.terrain === T_WATER) c = M.water;
-        else if (t.terrain === T_TREE) c = M.tree;
+        let c = t.terrain === T_WATER ? M.water : t.terrain === T_TREE ? M.tree : M.grass;
+        if (t.road) c = (heat && (t.congestion || 0) > 0.25) ? M.burning : M.road;
+        if (t.zone && !t.bld) c = M[['', 'R', 'C', 'I'][t.zone]];
+        if (t.bld) {
+          if (t.bld.type === 'ruin') c = M.ruin;
+          else if (t.bld.zone) c = [M.R, M.C, M.I][t.bld.zone - 1];
+          else c = M.bld;
+        }
         ctx.fillStyle = c;
         ctx.fillRect(x * px, y * px, px + 0.5, px + 0.5);
       }
@@ -392,11 +456,40 @@ const UI = {
         ctx.fillRect(t.x * px, t.y * px, px + 0.5, px + 0.5);
       }
     }
-    /* 相机位置 */
-    const tx = (World.camera.target.x + MAP_W / 2) / MAP_W * S;
-    const ty = (World.camera.target.z + MAP_H / 2) / MAP_H * S;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(tx - 9, ty - 9, 18, 18);
+    /* 相机视野框 + 朝向 */
+    const cam = World.camera;
+    if (cam) {
+      const tx = (cam.target.x + MAP_W / 2) / MAP_W * S;
+      const ty = (cam.target.z + MAP_H / 2) / MAP_H * S;
+      const half = clamp(cam.radius * 0.5 / MAP_W * S, 7, S * 0.45);
+      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(tx - half, ty - half, half * 2, half * 2);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - Math.cos(cam.alpha) * half * 0.85, ty - Math.sin(cam.alpha) * half * 0.85);
+      ctx.strokeStyle = 'rgba(255,207,94,.95)';
+      ctx.stroke();
+    }
+    /* 点击 / 拖拽平移（只绑定一次） */
+    if (!this._mmBound) {
+      this._mmBound = true;
+      let dragging = false;
+      const jump = ev => {
+        const r = mm.getBoundingClientRect();
+        const gx = clamp(Math.floor((ev.clientX - r.left) / r.width * MAP_W), 0, MAP_W - 1);
+        const gy = clamp(Math.floor((ev.clientY - r.top) / r.height * MAP_H), 0, MAP_H - 1);
+        World.focusTile(gx, gy);
+      };
+      mm.addEventListener('pointerdown', ev => {
+        dragging = true;
+        mm.setPointerCapture(ev.pointerId);
+        jump(ev);
+        AudioSys.play('click');
+      });
+      mm.addEventListener('pointermove', ev => { if (dragging) jump(ev); });
+      mm.addEventListener('pointerup', () => { dragging = false; });
+      mm.addEventListener('pointercancel', () => { dragging = false; });
+    }
   },
 };
