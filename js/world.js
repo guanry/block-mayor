@@ -871,9 +871,17 @@ const World = {
       if (t.road && !t.bld) {
         this._roadShape(t);
         roadBufs[t._rk].push([wx, wz, t._ry, t.bridge ? 0.2 : 0.05, t.congestion || 0]);
-        /* 路缘石：路面四周的浅色细边，让路网有实体感 */
+        /* 路缘石：只画在路网外缘（相邻格不是路），否则连续路面内部会出现横档 */
         if (!t.bridge) {
-          for (const [ox, oz, w, d] of [[0, -0.5, 1.04, 0.04], [0, 0.5, 1.04, 0.04], [-0.5, 0, 0.04, 1.0], [0.5, 0, 0.04, 1.0]]) {
+          const sides = [
+            [0, -1, 0, -0.5, 1.04, 0.04],
+            [0, 1, 0, 0.5, 1.04, 0.04],
+            [-1, 0, -0.5, 0, 0.04, 1.0],
+            [1, 0, 0.5, 0, 0.04, 1.0],
+          ];
+          for (const [dx, dy, ox, oz, w, d] of sides) {
+            const nb = this._city.tile(t.x + dx, t.y + dy);
+            if (nb && nb.road) continue;
             this._pushBox(solidM, solidC, wx + ox, 0.55, wz + oz, w, 0.06, d, 0, '#c9c4b8');
           }
           /* 路口转角铺装：四个角的小白块 */
