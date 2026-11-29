@@ -10,8 +10,8 @@
 const HOSP_H = 1.42;
 
 /* 路肩宽度倍率：路面纹理 1.0 不变，下面垫一圈纯色路肩放大视觉路宽。
-   房屋主体面宽约 0.6~0.9，路宽 1.25 → 路宽:房屋面宽 ≈ 1.4~2 : 1（微缩沙盘风） */
-const ROAD_SHOULDER = 1.25;
+   路宽 2.0 → 路宽:房屋面宽 ≈ 2.2~3.3 : 1（用户要求的宽路微缩沙盘风） */
+const ROAD_SHOULDER = 2.0;
 
 const World = {
   engine: null, scene: null, camera: null, canvas: null,
