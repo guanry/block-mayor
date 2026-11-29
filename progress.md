@@ -258,3 +258,7 @@
 ## v42（医院模型重做）
 - protos.hospital 改红砖两层+半透明玻璃+室内病床+女儿墙+白十字；新增 cubeGlass 与 4 块中文像素招牌 mesh
 - 医院门脸朝邻接道路（world.js syncCity yaw 条件加 b.type==='hospital'）
+
+## v44（市政厅重做）
+- protos.hall 改红砖两层+阶梯橙瓦坡顶+石框窗+中央凸窗阳台+玻璃办事大厅内景+旗帜花坛；新增 hallName 牌匾
+- 台基 lift 0.55→0.16（浅台阶，仍收进格内不压路）
