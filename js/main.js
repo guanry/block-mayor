@@ -24,27 +24,34 @@ const Main = {
     this.traffic = new TrafficManager(this.city);
     this.airTraffic = new AirTrafficManager(this.city);
     this.citizenMgr = new CitizenManager(this.city);
-    /* GLB 模型库加载（不阻塞；就绪后自动换装） */
-    Models.onProgress = (n, total) => {
-      const chip = document.getElementById('assetChip');
-      const ok = n - Models.failed;
-      if (chip) {
-        chip.textContent = `🧱 ${ok}/${total}` + (n === total && Models.failed ? ' ⚠' : '');
-        chip.style.color = (n === total && Models.failed) ? 'var(--red)' : 'var(--text-mute)';
-      }
-      if (n === total) {
-        if (Models.failed) {
-          UI.toast('⚠️', `模型加载失败 ${Models.failed}/${total}，已回落程序化方块（F12 控制台看原因）`, 'bad');
-        } else {
-          UI.toast('📦', `模型库加载完成（${total} 个 Kenney 模型）`, 'good');
+    /* 外部 GLB 模型开关：false = 全部使用程序化体素（统一方块风、零外部资源加载）
+       想恢复 Kenney 模型，把这里改成 true 即可 */
+    const USE_GLB = false;
+    if (USE_GLB) {
+      Models.onProgress = (n, total) => {
+        const chip = document.getElementById('assetChip');
+        const ok = n - Models.failed;
+        if (chip) {
+          chip.textContent = `🧱 ${ok}/${total}` + (n === total && Models.failed ? ' ⚠' : '');
+          chip.style.color = (n === total && Models.failed) ? 'var(--red)' : 'var(--text-mute)';
         }
-        this.cityDirty = true;
+        if (n === total) {
+          if (Models.failed) {
+            UI.toast('⚠️', `模型加载失败 ${Models.failed}/${total}，已回落程序化方块（F12 控制台看原因）`, 'bad');
+          } else {
+            UI.toast('📦', `模型库加载完成（${total} 个 Kenney 模型）`, 'good');
+          }
+          this.cityDirty = true;
+        }
+      };
+      Models.init(World.scene);
+      /* file:// 打开时浏览器会拦截 GLB，模型必然回落 */
+      if (location.protocol === 'file:') {
+        UI.toast('⚠️', '当前是 file:// 打开，模型会被浏览器拦截；请双击 start.bat 或运行 python server.py', 'bad');
       }
-    };
-    Models.init(World.scene);
-    /* file:// 打开时浏览器会拦截 GLB，模型必然回落 */
-    if (location.protocol === 'file:') {
-      UI.toast('⚠️', '当前是 file:// 打开，模型会被浏览器拦截；请双击 start.bat 或运行 python server.py', 'bad');
+    } else {
+      const chip = document.getElementById('assetChip');
+      if (chip) chip.textContent = '🧱 程序化';
     }
     this.bindInput();
     this.selectTool('inspect');
