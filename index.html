@@ -145,6 +145,9 @@
   #minimapBox { right: 12px; bottom: 12px; padding: 6px; }
   #minimap { width: 148px; height: 148px; display: block; image-rendering: pixelated; border-radius: var(--r-sm); cursor: crosshair; }
   #minimapTitle { font-size: var(--fs-xs); color: var(--text-mute); text-align: center; margin-top: 4px; }
+  #minimapLegend { display: flex; justify-content: center; gap: 7px; margin-top: 4px; font-size: 10px; color: var(--text-mute); }
+  #minimapLegend span { display: flex; align-items: center; gap: 3px; }
+  #minimapLegend i { width: 8px; height: 8px; display: inline-block; border: 1px solid rgba(0,0,0,.5); }
 
   /* ---------- 悬停信息（跟随鼠标） ---------- */
   #tooltip {
@@ -268,7 +271,7 @@
     .tbStats .stat:nth-child(3), .tbStats .stat:nth-child(4) { display: none; }
     #rciBox { display: none; }
     #minimap { width: 118px; height: 118px; }
-    #minimapTitle { display: none; }
+    #minimapTitle, #minimapLegend { display: none; }
     .panel { width: min(320px, calc(100vw - 20px)); }
   }
   @media (max-width: 640px) {
@@ -300,7 +303,19 @@
   button:hover { background: #5c5c5c; border-color: #131313; }
   button:active { box-shadow: inset 2px 2px 0 #262626, inset -2px -2px 0 #707070; transform: none; }
   button.active { background: #6b6b6b; border-color: #131313; box-shadow: inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
-  #levelBadge, .stat .ico, .toolBtn .icon, #minimap, .hbar, .bbBar, .bbBar i, .lvBar, .hfill, .panel input[type=range] { border-radius: 0; }
+  #levelBadge, .stat .ico, .toolBtn .icon, #minimap, .hbar, .bbBar, .bbBar i, .lvBar, .hfill, .panel input[type=range],
+  .toolBtn.active::after, .stepDots i, #toolGroupWrap::-webkit-scrollbar-thumb, .toast, .achItem, #rciBox .bar, #rciBox .fill { border-radius: 0; }
+  /* 进度条：MC 凹槽（深色底 + 硬边框 + 内阴影） */
+  .lvBar, .hbar, .achSummary .hbar, .bbRow .bbBar, #rciBox .bar {
+    box-sizing: border-box;
+    background: #1a1a1a;
+    border: 2px solid #131313;
+    box-shadow: inset 1px 1px 0 #0d0d0d;
+  }
+  .lvBar { height: 7px; }
+  .hbarRow .hbar, .achSummary .hbar { height: 10px; }
+  .bbRow .bbBar { height: 10px; }
+  #rciBox .bar { height: 12px; }
   .stat .ico, .toolBtn .icon {
     background: #232323;
     box-shadow: inset 2px 2px 0 #101010, inset -2px -2px 0 #4a4a4a;
@@ -377,6 +392,12 @@
 <div id="minimapBox" class="hud card">
   <canvas id="minimap" width="148" height="148"></canvas>
   <div id="minimapTitle">城市地图 · 点击跳转</div>
+  <div id="minimapLegend">
+    <span><i style="background:#3faf49"></i>住宅</span>
+    <span><i style="background:#3f8fd9"></i>商业</span>
+    <span><i style="background:#c9a52f"></i>工业</span>
+    <span><i style="background:#ff7030"></i>拥堵</span>
+  </div>
 </div>
 
 <!-- 悬停信息 -->
@@ -478,7 +499,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=40"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=41"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -490,14 +511,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=40"></script>
-<script src="js/audio.js?v=40"></script>
-<script src="js/city.js?v=40"></script>
-<script src="js/traffic.js?v=40"></script>
-<script src="js/models.js?v=40"></script>
-<script src="js/world.js?v=40"></script>
-<script src="js/fx.js?v=40"></script>
-<script src="js/ui.js?v=40"></script>
-<script src="js/main.js?v=40"></script>
+<script src="js/system.js?v=41"></script>
+<script src="js/audio.js?v=41"></script>
+<script src="js/city.js?v=41"></script>
+<script src="js/traffic.js?v=41"></script>
+<script src="js/models.js?v=41"></script>
+<script src="js/world.js?v=41"></script>
+<script src="js/fx.js?v=41"></script>
+<script src="js/ui.js?v=41"></script>
+<script src="js/main.js?v=41"></script>
 </body>
 </html>

@@ -401,11 +401,19 @@ const UI = {
   },
 
   /* ---------- Tooltip（跟随鼠标） ---------- */
+  /* 状态关键词着色：异常红 / 正常绿 / 警告橙 */
+  _ttColor(s) {
+    return s
+      .replace(/(停水停电|停电|停水|🔥着火|故障中|已废弃|需推平重建)/g, '<span style="color:#ff6b5e">$1</span>')
+      .replace(/(苦闷\d+\/\d+)/g, '<span style="color:#ffc857">$1</span>')
+      .replace(/✗/g, '<span style="color:#ff6b5e">✗</span>')
+      .replace(/✓/g, '<span style="color:#7dd87d">✓</span>');
+  },
   showTooltip(text, x, y) {
     const tt = this.els.tooltip;
     if (!text) { tt.style.display = 'none'; return; }
     const lines = text.split('\n');
-    tt.innerHTML = `<div class="tt-title">${lines[0]}</div>` + lines.slice(1).join('<br>');
+    tt.innerHTML = `<div class="tt-title">${lines[0]}</div>` + this._ttColor(lines.slice(1).join('<br>'));
     tt.style.display = 'block';
     const w = tt.offsetWidth, h = tt.offsetHeight;
     let left = (x || 0) + 16, top = (y || 0) + 18;
