@@ -103,6 +103,15 @@ const World = {
     this._matSolid = new BABYLON.StandardMaterial('mSolid', scene);
     this._matSolid.diffuseColor = BABYLON.Color3.White();
     this._matSolid.specularColor = new BABYLON.Color3(0, 0, 0);
+    /* MC 风格：16×16 像素噪点乘顶点色，方块表面不再是塑料纯色 */
+    this._matSolid.diffuseTexture = this._canvasTex((g, S) => {
+      const img = g.createImageData(S, S);
+      for (let i = 0; i < S * S; i++) {
+        const v = 210 + Math.floor(Math.random() * 45);
+        img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    }, 16);
     cube.material = this._matSolid;
     this.meshes.cubeSolid = cube;
 
@@ -865,7 +874,7 @@ const World = {
         /* 路缘石：路面四周的浅色细边，让路网有实体感 */
         if (!t.bridge) {
           for (const [ox, oz, w, d] of [[0, -0.5, 1.04, 0.04], [0, 0.5, 1.04, 0.04], [-0.5, 0, 0.04, 1.0], [0.5, 0, 0.04, 1.0]]) {
-            this._pushBox(solidM, solidC, wx + ox, 0.545, wz + oz, w, 0.03, d, 0, '#c9c4b8');
+            this._pushBox(solidM, solidC, wx + ox, 0.55, wz + oz, w, 0.06, d, 0, '#c9c4b8');
           }
           /* 路口转角铺装：四个角的小白块 */
           if (t._rk === 'cross' || t._rk === 'tjunction') {
@@ -1064,14 +1073,14 @@ const World = {
       if (b.level >= 2 && b.level <= 3 && b.variant % 3 === 0) {
         /* 屋顶太阳能板 */
         const ry0 = b.level === 2 ? 1.02 : 1.78;
-        parts.push({ y: ry0, w: 0.34, h: 0.03, d: 0.06, c: '#3a4a5a', x: 0.12, z: -0.1 });
-        parts.push({ y: ry0 + 0.01, w: 0.3, h: 0.02, d: 0.24, c: '#2f5f8f', x: 0.12, z: -0.1 });
+        parts.push({ y: ry0, w: 0.34, h: 0.06, d: 0.1, c: '#3a4a5a', x: 0.12, z: -0.1 });
+        parts.push({ y: ry0 + 0.03, w: 0.3, h: 0.04, d: 0.24, c: '#2f5f8f', x: 0.12, z: -0.1 });
       }
     }
     if (b.zone === 2 && b.level === 1 && b.variant % 2 === 0) {
       /* 门口 A 字立牌 */
       parts.push({ y: 0.16, w: 0.05, h: 0.28, d: 0.05, c: '#d8d0bc', x: -0.36, z: 0.38 });
-      parts.push({ y: 0.34, w: 0.2, h: 0.16, d: 0.03, c: '#ffcf5e', neon: true, x: -0.36, z: 0.38 });
+      parts.push({ y: 0.34, w: 0.2, h: 0.16, d: 0.06, c: '#ffcf5e', neon: true, x: -0.36, z: 0.38 });
     }
     return parts;
   },
