@@ -39,16 +39,18 @@ const World = {
     scene.skipPointerMovePicking = true;
     this.scene = scene;
 
-    /* 相机（输入由 main.js 接管：右键旋转/中键平移/滚轮缩放/WASD） */
-    const camera = new BABYLON.ArcRotateCamera('cam', -1.05, 0.92, 34, BABYLON.Vector3.Zero(), scene);
+    /* 相机（输入由 main.js 接管：右键旋转/中键平移/滚轮缩放/WASD）
+       开局：站在市政厅门脸一侧（南向 +z）的俯视等距视角，对准 3×3 占地中心 */
+    const camera = new BABYLON.ArcRotateCamera('cam', 1.25, 0.72, 24, BABYLON.Vector3.Zero(), scene);
     camera.lowerBetaLimit = 0.12; camera.upperBetaLimit = 1.42;
     camera.lowerRadiusLimit = 7; camera.upperRadiusLimit = 95;
     camera.minZ = 0.5; camera.maxZ = 400;
     camera.inputs.clear();
     camera.fov = 0.62;
     camera.target.x = World.g2w(city.hall.x);
-    camera.target.z = World.g2wz(city.hall.y);
+    camera.target.z = World.g2wz(city.hall.y - 1);   // FOOT_HALL 中心在锚点北一格
     this.camera = camera;
+    this.homeView = { alpha: 1.25, beta: 0.72, radius: 24, tx: camera.target.x, tz: camera.target.z };
 
     /* 光照 */
     const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0.2, 1, 0.1), scene);
@@ -1759,6 +1761,12 @@ const World = {
   camOrbit(dx, dy) {
     this.camera.alpha -= dx * 0.006;
     this.camera.beta = clamp(this.camera.beta - dy * 0.006, this.camera.lowerBetaLimit + 0.02, this.camera.upperBetaLimit - 0.02);
+  },
+  /* 回到开局视角（Home 键） */
+  resetCamera() {
+    const h = this.homeView || { alpha: 1.25, beta: 0.72, radius: 24, tx: 0, tz: 0 };
+    this.camera.alpha = h.alpha; this.camera.beta = h.beta; this.camera.radius = h.radius;
+    this.camera.target.x = h.tx; this.camera.target.z = h.tz;
   },
   camPanDrag(dx, dy) {
     const a = this.camera.alpha, r = this.camera.radius;

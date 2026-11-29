@@ -229,6 +229,7 @@ const Main = {
       }
       if (k === ',') World.camera.alpha -= 0.15;
       if (k === '.') World.camera.alpha += 0.15;
+      if (e.key === 'Home') { World.resetCamera(); UI.toast('已回到开局视角', 'info'); }
       if (k === 'h') this.toggleHeatView();
       if (e.key === 'F2') { this.setSpeed(this.speed === 0 ? 1 : 0); }
     });
