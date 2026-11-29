@@ -278,6 +278,46 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
+
+  /* ============================================================
+   * MC 像素皮肤：硬边框 / 无圆角 / 内外斜角 / 文字阴影
+   * ============================================================ */
+  :root { --r-sm: 0; --r-md: 0; --r-lg: 0; }
+  .kbd { border-radius: 0; }
+  .card {
+    background: rgba(43, 43, 43, 0.94);
+    border: 2px solid #131313;
+    border-radius: 0;
+    box-shadow: inset 2px 2px 0 #565656, inset -2px -2px 0 #1b1b1b, 0 4px 0 rgba(0,0,0,.28);
+    backdrop-filter: none;
+  }
+  button {
+    background: #4a4a4a;
+    border: 2px solid #131313;
+    border-radius: 0;
+    box-shadow: inset 2px 2px 0 #707070, inset -2px -2px 0 #262626;
+  }
+  button:hover { background: #5c5c5c; border-color: #131313; }
+  button:active { box-shadow: inset 2px 2px 0 #262626, inset -2px -2px 0 #707070; transform: none; }
+  button.active { background: #6b6b6b; border-color: #131313; box-shadow: inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
+  #levelBadge, .stat .ico, .toolBtn .icon, #minimap, .hbar, .bbBar, .bbBar i, .lvBar, .hfill, .panel input[type=range] { border-radius: 0; }
+  .stat .ico, .toolBtn .icon {
+    background: #232323;
+    box-shadow: inset 2px 2px 0 #101010, inset -2px -2px 0 #4a4a4a;
+  }
+  .toolBtn.active { border-color: #131313; box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
+  .toolBtn.active::after { height: 3px; }
+  #speedBox button.active { border-color: #131313; box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
+  .panelClose { box-shadow: none; }
+  .modal input[type=text] {
+    background: #1a1a1a; border: 2px solid #131313; border-radius: 0;
+    box-shadow: inset 2px 2px 0 #0d0d0d, inset -2px -2px 0 #4a4a4a;
+  }
+  #cityName, .stat .val, .panelHead h3, .toolBtn .tname, .gname, #levelBadge, .modal h1, .modal .sub {
+    text-shadow: 1px 1px 0 rgba(0,0,0,.75);
+  }
+  .toast { border-width: 2px; border-left-width: 4px; }
+  #fps, #assetChip { text-shadow: 1px 1px 0 rgba(0,0,0,.9); }
 </style>
 </head>
 <body>
@@ -438,7 +478,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=36"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=37"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -450,14 +490,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=36"></script>
-<script src="js/audio.js?v=36"></script>
-<script src="js/city.js?v=36"></script>
-<script src="js/traffic.js?v=36"></script>
-<script src="js/models.js?v=36"></script>
-<script src="js/world.js?v=36"></script>
-<script src="js/fx.js?v=36"></script>
-<script src="js/ui.js?v=36"></script>
-<script src="js/main.js?v=36"></script>
+<script src="js/system.js?v=37"></script>
+<script src="js/audio.js?v=37"></script>
+<script src="js/city.js?v=37"></script>
+<script src="js/traffic.js?v=37"></script>
+<script src="js/models.js?v=37"></script>
+<script src="js/world.js?v=37"></script>
+<script src="js/fx.js?v=37"></script>
+<script src="js/ui.js?v=37"></script>
+<script src="js/main.js?v=37"></script>
 </body>
 </html>
