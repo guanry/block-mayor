@@ -851,6 +851,18 @@ const World = {
       if (t.road && !t.bld) {
         this._roadShape(t);
         roadBufs[t._rk].push([wx, wz, t._ry, t.bridge ? 0.2 : 0.05, t.congestion || 0]);
+        /* 路缘石：路面四周的浅色细边，让路网有实体感 */
+        if (!t.bridge) {
+          for (const [ox, oz, w, d] of [[0, -0.5, 1.04, 0.04], [0, 0.5, 1.04, 0.04], [-0.5, 0, 0.04, 1.0], [0.5, 0, 0.04, 1.0]]) {
+            this._pushBox(solidM, solidC, wx + ox, 0.545, wz + oz, w, 0.03, d, 0, '#c9c4b8');
+          }
+          /* 路口转角铺装：四个角的小白块 */
+          if (t._rk === 'cross' || t._rk === 'tjunction') {
+            for (const [ox, oz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
+              this._pushBox(solidM, solidC, wx + ox, 0.565, wz + oz, 0.12, 0.02, 0.12, 0, '#f0eee2');
+            }
+          }
+        }
         /* Lv3+ 路口路灯：灯杆 + 夜光灯头 */
         if (!t.bridge && this._city.level >= 3 && (t._rk === 'cross' || t._rk === 'tjunction')) {
           this._pushBox(solidM, solidC, wx + 0.33, 0.32, wz + 0.33, 0.05, 0.56, 0.05, 0, '#3f444a');
@@ -887,6 +899,11 @@ const World = {
         const blossom = TP.bl > 0 && (t.x * 13 + t.y * 7) % 8 === 0;
         const c1 = blossom ? TP.pa : TP.a[(t.x + t.y) % TP.a.length];
         const c2 = blossom ? TP.pb : TP.b;
+        /* 树坑 + 散落小石头 */
+        this._pushBox(solidM, solidC, wx, 0.012, wz, 0.5, 0.024, 0.5, 0, '#5a4a36');
+        const h = (t.x * 7 + t.y * 13) % 10;
+        if (h < 4) this._pushBox(solidM, solidC, wx + 0.3, 0.035, wz + 0.18, 0.07, 0.05, 0.06, h * 0.4, '#8f8a80');
+        if (h > 6) this._pushBox(solidM, solidC, wx - 0.28, 0.03, wz - 0.2, 0.05, 0.04, 0.05, h * 0.3, '#9a958c');
         this._pushBox(solidM, solidC, wx, 0.16, wz, 0.09, 0.26, 0.09, 0, '#7a5c3a');
         this._pushBox(solidM, solidC, wx, 0.30 + s * 0.13, wz, 0.36 * s + 0.14, 0.26 * s + 0.16, 0.36 * s + 0.14, 0, c1);
         this._pushBox(solidM, solidC, wx, 0.44 + s * 0.35, wz, 0.22 * s + 0.10, 0.18 * s + 0.12, 0.22 * s + 0.10, 0, c2);
@@ -1022,7 +1039,30 @@ const World = {
     if (!fn) return [];
     /* 市政厅跟随城市等级扩建 */
     const lv = key === 'hall' ? Math.min(5, this._city.level) : level;
-    return fn.call(this.protos, lv, b.variant, t);
+    const parts = fn.call(this.protos, lv, b.variant, t);
+
+    /* —— 附属细节（不参与原型定义的随机小物件） —— */
+    if (b.zone === 1) {
+      if (b.level === 1 && b.variant % 2 === 0) {
+        /* 门口花盆 + 信箱 */
+        parts.push({ y: 0.08, w: 0.12, h: 0.14, d: 0.12, c: '#a86a4a', x: -0.36, z: 0.3 });
+        parts.push({ y: 0.15, w: 0.09, h: 0.06, d: 0.09, c: '#6fbf5f', x: -0.36, z: 0.3 });
+        parts.push({ y: 0.12, w: 0.05, h: 0.16, d: 0.05, c: '#7a7f86', x: 0.38, z: 0.3 });
+        parts.push({ y: 0.21, w: 0.1, h: 0.06, d: 0.08, c: '#c8cdd4', x: 0.38, z: 0.3 });
+      }
+      if (b.level >= 2 && b.level <= 3 && b.variant % 3 === 0) {
+        /* 屋顶太阳能板 */
+        const ry0 = b.level === 2 ? 1.02 : 1.78;
+        parts.push({ y: ry0, w: 0.34, h: 0.03, d: 0.06, c: '#3a4a5a', x: 0.12, z: -0.1 });
+        parts.push({ y: ry0 + 0.01, w: 0.3, h: 0.02, d: 0.24, c: '#2f5f8f', x: 0.12, z: -0.1 });
+      }
+    }
+    if (b.zone === 2 && b.level === 1 && b.variant % 2 === 0) {
+      /* 门口 A 字立牌 */
+      parts.push({ y: 0.16, w: 0.05, h: 0.28, d: 0.05, c: '#d8d0bc', x: -0.36, z: 0.38 });
+      parts.push({ y: 0.34, w: 0.2, h: 0.16, d: 0.03, c: '#ffcf5e', neon: true, x: -0.36, z: 0.38 });
+    }
+    return parts;
   },
 
   /* ============================================================

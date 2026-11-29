@@ -79,6 +79,8 @@
   #happyVal.good { color: var(--green); } #happyVal.warn { color: var(--gold); } #happyVal.bad { color: var(--red); }
   .stat.alert { animation: statPulse 1.1s ease-in-out infinite; }
   @keyframes statPulse { 0%,100% { background: rgba(255,106,90,0); } 50% { background: rgba(255,106,90,.16); } }
+  .stat.trend-up .val::after { content: '↑'; color: var(--green); font-size: 10px; margin-left: 2px; }
+  .stat.trend-down .val::after { content: '↓'; color: var(--red); font-size: 10px; margin-left: 2px; }
 
   .floatNum { position: absolute; right: 8px; top: -1px; font-size: var(--fs-sm); font-weight: 700; pointer-events: none; animation: floatUp 1.15s ease-out forwards; }
   .floatNum.up { color: var(--green); }
@@ -175,6 +177,13 @@
     background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0,0,0,.28) 7px 8px);
   }
   .hbarRow .hfill { height: 100%; border-radius: 2px; transition: width .5s; }
+  .budgetBars { margin: 8px 0 2px; }
+  .bbRow { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-dim); padding: 2px 0; }
+  .bbRow .bbBar { flex: 1; height: 6px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+  .bbRow .bbBar i { display: block; height: 100%; width: 0; border-radius: 2px; transition: width .4s; }
+  .achSummary { font-size: var(--fs-sm); color: var(--text-dim); margin-bottom: 8px; }
+  .achSummary .hbar { height: 6px; background: rgba(255,255,255,.1); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  .achSummary .hfill { height: 100%; width: 0; background: var(--gold); transition: width .4s; }
   .hf-edu { background: #59d95c; } .hf-health { background: #ff7a9a; } .hf-safety { background: #4aa8ff; }
   .hf-leisure { background: #9fce6a; } .hf-pol { background: #a88f50; } .hf-cong { background: #ff6a4a; }
   .hf-lv { background: var(--gold); }
@@ -288,7 +297,7 @@
       <span class="ico">💰</span>
       <div class="body"><span class="label">资金</span><span class="val" id="moneyVal">¥20000</span></div>
     </div>
-    <div class="stat" title="人口">
+    <div class="stat" id="statPop" title="人口">
       <span class="ico">👥</span>
       <div class="body"><span class="label">人口</span><span class="val" id="popVal">0</span></div>
     </div>
@@ -343,6 +352,10 @@
   <div class="row"><span class="lab">月总支出</span><span class="num" id="expT" style="color:var(--red)">¥0</span></div>
   <div class="row"><span class="lab">月结余</span><span class="num" id="netT">¥0</span></div>
   <div class="row"><span class="lab">较上月</span><span class="num" id="netDelta" style="color:var(--text-mute)">—</span></div>
+  <div class="budgetBars">
+    <div class="bbRow"><span>收入</span><div class="bbBar"><i id="bbInc" style="background:var(--green)"></i></div></div>
+    <div class="bbRow"><span>支出</span><div class="bbBar"><i id="bbExp" style="background:var(--red)"></i></div></div>
+  </div>
   <div class="sep"></div>
   <div class="row"><span class="lab">税率（%）： <b id="taxLabel">9</b></span><span class="num" style="color:var(--text-mute);font-size:var(--fs-xs)">9% 为心理平衡点</span></div>
   <input type="range" id="taxSlider" min="0" max="20" step="1" value="9">
@@ -372,6 +385,7 @@
 <!-- 成就面板 -->
 <div id="panelAch" class="panel hud card">
   <div class="panelHead"><h3>🏆 成就与目标</h3><button class="panelClose" data-panel="panelAch" aria-label="关闭">✕</button></div>
+  <div class="achSummary">已达成 <b id="achCount">0</b> / <span id="achTotal">19</span><div class="hbar"><div class="hfill" id="achBar"></div></div></div>
   <div class="achGrid" id="achGrid"></div>
 </div>
 
@@ -424,7 +438,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=33"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=34"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -436,14 +450,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=33"></script>
-<script src="js/audio.js?v=33"></script>
-<script src="js/city.js?v=33"></script>
-<script src="js/traffic.js?v=33"></script>
-<script src="js/models.js?v=33"></script>
-<script src="js/world.js?v=33"></script>
-<script src="js/fx.js?v=33"></script>
-<script src="js/ui.js?v=33"></script>
-<script src="js/main.js?v=33"></script>
+<script src="js/system.js?v=34"></script>
+<script src="js/audio.js?v=34"></script>
+<script src="js/city.js?v=34"></script>
+<script src="js/traffic.js?v=34"></script>
+<script src="js/models.js?v=34"></script>
+<script src="js/world.js?v=34"></script>
+<script src="js/fx.js?v=34"></script>
+<script src="js/ui.js?v=34"></script>
+<script src="js/main.js?v=34"></script>
 </body>
 </html>

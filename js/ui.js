@@ -15,7 +15,8 @@ const UI = {
       canvas: $('renderCanvas'), fps: $('fps'),
       cityName: $('cityName'), levelBadge: $('levelBadge'), seasonChip: $('seasonChip'), dateVal: $('dateVal'), moneyVal: $('moneyVal'),
       lvFill: $('lvFill'), netDelta: $('netDelta'),
-      statMoney: $('statMoney'), statHappy: $('statHappy'), statEmp: $('statEmp'),
+      statMoney: $('statMoney'), statHappy: $('statHappy'), statEmp: $('statEmp'), statPop: $('statPop'),
+      bbInc: $('bbInc'), bbExp: $('bbExp'), achCount: $('achCount'), achBar: $('achBar'),
       popVal: $('popVal'), happyVal: $('happyVal'), empVal: $('empVal'),
       spd: [$('spd0'), $('spd1'), $('spd2'), $('spd3')],
       btnTraffic: $('btnTraffic'), btnBudget: $('btnBudget'), btnStats: $('btnStats'),
@@ -225,10 +226,23 @@ const UI = {
       setTimeout(() => tag.remove(), 1200);
     }
     this._prevMoney = money;
-    e.popVal.textContent = city.stats.pop.toLocaleString('en-US');
+    const pop = city.stats.pop;
+    e.popVal.textContent = pop.toLocaleString('en-US');
+    if (this._prevPop !== undefined && e.statPop) {
+      const d = pop - this._prevPop;
+      e.statPop.classList.toggle('trend-up', d > 0);
+      e.statPop.classList.toggle('trend-down', d < 0);
+    }
+    this._prevPop = pop;
     const hp = Math.round(city.happiness);
     e.happyVal.textContent = hp;
     e.happyVal.className = 'val ' + (hp >= 70 ? 'good' : hp >= 45 ? 'warn' : 'bad');
+    if (this._prevHappy !== undefined && e.statHappy) {
+      const dh = hp - this._prevHappy;
+      e.statHappy.classList.toggle('trend-up', dh > 0);
+      e.statHappy.classList.toggle('trend-down', dh < 0);
+    }
+    this._prevHappy = hp;
     const emp = Math.round(city.stats.employment * 100);
     e.empVal.textContent = emp + '%';
     e.empVal.style.color = emp >= 85 ? 'var(--green)' : emp >= 60 ? 'var(--gold)' : 'var(--red)';
@@ -275,6 +289,11 @@ const UI = {
     const net = Math.round(c.lastNet || 0);
     e.netT.textContent = (net >= 0 ? '+' : '') + '¥' + net;
     e.netT.style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
+    /* 收支比例条 */
+    const inc = Math.round(c.lastIncome || 0), exp = Math.round(c.lastExpense || 0);
+    const mx = Math.max(1, inc, exp);
+    if (e.bbInc) e.bbInc.style.width = (inc / mx * 100) + '%';
+    if (e.bbExp) e.bbExp.style.width = (exp / mx * 100) + '%';
     /* 较上月（只在月结后更新基准） */
     if (e.netDelta) {
       if (this._lastMonthNet === undefined) {
@@ -349,13 +368,17 @@ const UI = {
   },
   refreshAchievements() {
     const c = Main.city;
+    let got = 0;
     for (const a of ACHIEVEMENTS) {
       const d = document.getElementById('ach_' + a.id);
       if (!d) continue;
-      const got = !!c.achievements[a.id];
-      d.classList.toggle('locked', !got);
-      d.querySelector('.ico').textContent = got ? '🏆' : '🔒';
+      const ok = !!c.achievements[a.id];
+      if (ok) got++;
+      d.classList.toggle('locked', !ok);
+      d.querySelector('.ico').textContent = ok ? '🏆' : '🔒';
     }
+    if (this.els.achCount) this.els.achCount.textContent = got;
+    if (this.els.achBar) this.els.achBar.style.width = (got / ACHIEVEMENTS.length * 100) + '%';
   },
 
   /* ---------- Toast ---------- */
