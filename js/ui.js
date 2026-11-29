@@ -14,6 +14,8 @@ const UI = {
     this.els = {
       canvas: $('renderCanvas'), fps: $('fps'),
       cityName: $('cityName'), levelBadge: $('levelBadge'), seasonChip: $('seasonChip'), dateVal: $('dateVal'), moneyVal: $('moneyVal'),
+      lvFill: $('lvFill'), netDelta: $('netDelta'),
+      statMoney: $('statMoney'), statHappy: $('statHappy'), statEmp: $('statEmp'),
       popVal: $('popVal'), happyVal: $('happyVal'), empVal: $('empVal'),
       spd: [$('spd0'), $('spd1'), $('spd2'), $('spd3')],
       btnTraffic: $('btnTraffic'), btnBudget: $('btnBudget'), btnStats: $('btnStats'),
@@ -45,9 +47,12 @@ const UI = {
     const icons = {
       road: '🛣️', bridge: '🌉', bulldoze: '💥',
       zoneR: '🏘️', zoneC: '🏬', zoneI: '🏭',
-      power_coal: '⚡', power_wind: '🌀', water_plant: '💧',
+      power_coal: '⚡', power_wind: '🌀', water_plant: '💧', solar: '🔆',
       school: '🏫', hospital: '🏥', police: '🚓', fire: '🚒', park: '🌳',
+      plaza: '⛲', landmark: '🗼', airport: '✈️', spaceport: '🚀',
     };
+    const wrap = document.createElement('div');
+    wrap.id = 'toolGroupWrap';
     for (const g of TOOL_GROUPS) {
       const gd = document.createElement('div');
       gd.className = 'toolGroup';
@@ -60,7 +65,8 @@ const UI = {
         const b = document.createElement('button');
         b.className = 'toolBtn';
         b.innerHTML = `<span class="icon">${icons[id] || '▪'}</span><span class="tname">${T.name}</span><span class="price">¥${T.cost}${T.shape === 'building' ? '' : '/格'}</span><span class="key">${T.key.toUpperCase()}</span>`;
-        b.title = T.desc;
+        b.title = `${T.name} · ${T.desc}`;
+        b.setAttribute('aria-label', T.name);
         if (T.levelReq && T.levelReq > 1) {
           b.classList.add('locked');
           b.insertAdjacentHTML('beforeend', `<span class="lockTag">🔒${T.levelReq}</span>`);
@@ -70,11 +76,13 @@ const UI = {
         gb.appendChild(b);
       }
       gd.appendChild(gn); gd.appendChild(gb);
-      bar.appendChild(gd);
+      wrap.appendChild(gd);
     }
+    bar.appendChild(wrap);
     /* RCI 需求条 */
     const rci = document.createElement('div');
     rci.id = 'rciBox';
+    rci.title = '分区需求：住宅 / 商业 / 工业';
     rci.innerHTML = `
       <div class="rci"><span class="r">宅</span><div class="bar"><div class="fill" id="rciR" style="background:var(--green)"></div></div></div>
       <div class="rci"><span class="c">商</span><div class="bar"><div class="fill" id="rciC" style="background:var(--blue)"></div></div></div>
@@ -83,10 +91,35 @@ const UI = {
     this.els.rciR = document.getElementById('rciR');
     this.els.rciC = document.getElementById('rciC');
     this.els.rciI = document.getElementById('rciI');
+    /* 当前工具信息块 */
+    const ti = document.createElement('div');
+    ti.id = 'toolInfo';
+    ti.innerHTML = '<div class="ti-name">未选择</div><div class="ti-cost"></div><div class="ti-desc"></div>';
+    bar.appendChild(ti);
+    this.els.toolInfo = ti;
+    this.updateToolInfo(null);
+  },
+
+  updateToolInfo(id) {
+    const ti = this.els.toolInfo;
+    if (!ti) return;
+    const T = id && TOOLS[id];
+    if (!T) {
+      ti.querySelector('.ti-name').textContent = '未选择工具';
+      ti.querySelector('.ti-cost').textContent = '';
+      ti.querySelector('.ti-desc').textContent = '从左侧选择要建造的内容';
+      return;
+    }
+    const unit = T.shape === 'building' ? '' : '/格';
+    const up = T.upkeep ? ` · 维护 ¥${T.upkeep}/月` : '';
+    ti.querySelector('.ti-name').textContent = T.name;
+    ti.querySelector('.ti-cost').textContent = `建造 ¥${T.cost}${unit}${up}`;
+    ti.querySelector('.ti-desc').textContent = T.desc || '';
   },
 
   selectToolBtn(id) {
     for (const k in this.toolBtns) this.toolBtns[k].classList.toggle('active', k === id);
+    this.updateToolInfo(id);
   },
 
   /* ---------- 顶栏按钮 ---------- */
@@ -111,6 +144,14 @@ const UI = {
     });
     e.btnStart.addEventListener('click', () => this.startGame());
     e.cityNameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') this.startGame(); });
+    /* 面板关闭按钮 */
+    document.querySelectorAll('.panelClose').forEach(b => {
+      b.addEventListener('click', () => {
+        const p = document.getElementById(b.dataset.panel);
+        if (p) p.classList.remove('show');
+        AudioSys.play('click');
+      });
+    });
     /* 小地图点击跳转 */
     e.minimap.addEventListener('click', ev => {
       const r = e.minimap.getBoundingClientRect();
@@ -144,6 +185,12 @@ const UI = {
     const cd = CITY_LEVELS[city.level - 1];
     e.levelBadge.innerHTML = `${LEVEL_ICONS[city.level - 1]} Lv${city.level} ${cd.name}`;
     e.levelBadge.className = 'lv lv' + city.level;
+    /* 等级进度微条 */
+    if (e.lvFill) {
+      const nx = CITY_LEVELS[city.level] || null;
+      const f = nx ? clamp((city.stats.pop - cd.pop) / Math.max(1, nx.pop - cd.pop), 0, 1) : 1;
+      e.lvFill.style.width = (f * 100) + '%';
+    }
     /* 工具栏锁标随等级动态解锁 */
     for (const id in this.toolBtns) {
       const T = TOOLS[id];
@@ -159,6 +206,16 @@ const UI = {
     const money = Math.floor(city.money);
     e.moneyVal.textContent = '¥' + money.toLocaleString('en-US');
     e.moneyVal.classList.toggle('bad', money < 0);
+    /* 资金变化浮动数字 */
+    if (this._prevMoney !== undefined && money !== this._prevMoney && e.statMoney) {
+      const d = money - this._prevMoney;
+      const tag = document.createElement('span');
+      tag.className = 'floatNum ' + (d >= 0 ? 'up' : 'down');
+      tag.textContent = (d >= 0 ? '+' : '−') + '¥' + Math.abs(d).toLocaleString('en-US');
+      e.statMoney.appendChild(tag);
+      setTimeout(() => tag.remove(), 1200);
+    }
+    this._prevMoney = money;
     e.popVal.textContent = city.stats.pop.toLocaleString('en-US');
     const hp = Math.round(city.happiness);
     e.happyVal.textContent = hp;
@@ -191,6 +248,23 @@ const UI = {
     const net = Math.round(c.lastNet || 0);
     e.netT.textContent = (net >= 0 ? '+' : '') + '¥' + net;
     e.netT.style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
+    /* 较上月（只在月结后更新基准） */
+    if (e.netDelta) {
+      if (this._lastMonthNet === undefined) {
+        e.netDelta.textContent = '—';
+        e.netDelta.style.color = 'var(--text-mute)';
+      } else {
+        const d = net - this._lastMonthNet;
+        e.netDelta.textContent = (d >= 0 ? '+' : '−') + '¥' + Math.abs(d).toLocaleString('en-US');
+        e.netDelta.style.color = d >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+    }
+  },
+
+  /* 月结：记录上个月结余作为"较上月"基准 */
+  noteMonthEnd(city) {
+    this._lastMonthNet = Math.round(city.lastNet || 0);
+    this.refreshBudget();
   },
 
   refreshStats() {

@@ -6,39 +6,59 @@
 <title>方块市长 BLOCK MAYOR</title>
 <style>
   :root {
-    --panel: rgba(16, 20, 28, 0.86);
-    --panel-border: rgba(255,255,255,0.14);
+    /* 语义色 */
     --gold: #ffcf5e;
     --green: #59d95c;
     --red: #ff6a5a;
     --blue: #4aa8ff;
     --text: #e8ecf2;
-    --text-dim: #9aa5b5;
+    --text-dim: #b6c0cf;
+    --text-mute: #8b96a8;
+    /* 表面 */
+    --panel: rgba(16, 20, 28, 0.88);
+    --panel-2: rgba(255,255,255,0.055);
+    --border: rgba(255,255,255,0.12);
+    --border-strong: rgba(255,255,255,0.24);
+    /* 字号五级 */
+    --fs-xs: 10px;
+    --fs-sm: 11px;
+    --fs-md: 12px;
+    --fs-base: 13px;
+    --fs-lg: 15px;
+    /* 圆角 / 阴影 */
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --shadow: 0 6px 24px rgba(0,0,0,.45);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,.3);
   }
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1226; }
   body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--text); }
   #renderCanvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 
-  /* ---------- 通用面板 ---------- */
+  /* ---------- 通用 ---------- */
   .hud { position: absolute; z-index: 10; }
   .card {
-    background: var(--panel); border: 1px solid var(--panel-border);
-    border-radius: 10px; backdrop-filter: blur(6px);
-    box-shadow: 0 4px 18px rgba(0,0,0,.35);
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--r-lg); backdrop-filter: blur(8px);
+    box-shadow: var(--shadow);
   }
-  button { font-family: inherit; color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid var(--panel-border); border-radius: 6px; cursor: pointer; }
-  button:hover { background: rgba(255,255,255,0.16); }
-  button.active { background: rgba(90,160,255,0.35); border-color: var(--blue); }
+  button { font-family: inherit; color: var(--text); background: rgba(255,255,255,0.07); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; transition: background .12s, border-color .12s, transform .12s; }
+  button:hover { background: rgba(255,255,255,0.14); border-color: var(--border-strong); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button.active { background: rgba(90,160,255,0.28); border-color: var(--blue); }
 
   /* ---------- 顶栏 ---------- */
-  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; white-space: nowrap; }
-  #topbar .stat { display: flex; align-items: baseline; gap: 5px; padding: 0 8px; border-right: 1px solid rgba(255,255,255,0.1); }
-  #topbar .stat:last-of-type { border-right: none; }
-  #topbar .label { font-size: 11px; color: var(--text-dim); }
-  #topbar .val { font-size: 16px; font-weight: bold; font-variant-numeric: tabular-nums; }
-  #cityName { color: var(--gold); font-weight: bold; font-size: 15px; margin-right: 4px; }
-  #levelBadge { font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 10px; margin-right: 2px; letter-spacing: 1px; }
+  #topbar {
+    top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 12px; white-space: nowrap; max-width: calc(100vw - 20px);
+  }
+  .tbBrand { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--border); }
+  #cityName { color: var(--gold); font-weight: 700; font-size: var(--fs-lg); letter-spacing: .5px; }
+  #levelBadge { font-size: var(--fs-xs); font-weight: 700; padding: 2px 8px; border-radius: 10px; letter-spacing: .5px; }
   #levelBadge.lv1 { background: rgba(160,160,170,.2); color: #cfd4dc; }
   #levelBadge.lv2 { background: rgba(89,217,92,.16); color: #8fe89f; }
   #levelBadge.lv3 { background: rgba(74,168,255,.16); color: #7fc0ff; }
@@ -46,131 +66,228 @@
   #levelBadge.lv5 { background: rgba(255,111,199,.18); color: #ff8fd0; }
   #levelBadge.lv6 { background: rgba(79,196,255,.2); color: #7fd4ff; }
   #levelBadge.lv7 { background: rgba(207,94,255,.2); color: #d49fff; }
-  #seasonChip { font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.1); letter-spacing: 1px; }
+  .lvBar { width: 54px; height: 3px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+  .lvBar i { display: block; height: 100%; width: 0%; background: var(--gold); transition: width .5s; }
+
+  .tbStats { display: flex; align-items: center; gap: 2px; }
+  .stat { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--r-md); position: relative; }
+  .stat .ico { width: 24px; height: 24px; display: grid; place-items: center; background: var(--panel-2); border-radius: var(--r-sm); font-size: 13px; }
+  .stat .body { display: flex; flex-direction: column; line-height: 1.15; }
+  .stat .label { font-size: var(--fs-xs); color: var(--text-mute); }
+  .stat .val { font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
   #moneyVal.bad { color: var(--red); }
   #happyVal.good { color: var(--green); } #happyVal.warn { color: var(--gold); } #happyVal.bad { color: var(--red); }
-  #speedBox { display: flex; gap: 3px; margin-left: 6px; }
-  #speedBox button { width: 34px; height: 26px; font-size: 13px; }
-  #topBtns { display: flex; gap: 5px; margin-left: 8px; }
-  #topBtns button { height: 26px; padding: 0 10px; font-size: 12px; }
+  .stat.alert { animation: statPulse 1.1s ease-in-out infinite; }
+  @keyframes statPulse { 0%,100% { background: rgba(255,106,90,0); } 50% { background: rgba(255,106,90,.16); } }
+
+  .floatNum { position: absolute; right: 8px; top: -1px; font-size: var(--fs-sm); font-weight: 700; pointer-events: none; animation: floatUp 1.15s ease-out forwards; }
+  .floatNum.up { color: var(--green); }
+  .floatNum.down { color: var(--red); }
+  @keyframes floatUp { from { opacity: 0; transform: translateY(5px); } 18% { opacity: 1; } to { opacity: 0; transform: translateY(-15px); } }
+
+  .tbClock { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0 10px; border-left: 1px solid var(--border); }
+  #seasonChip { font-size: var(--fs-xs); color: var(--text-dim); letter-spacing: .5px; }
+  #dateVal { font-size: var(--fs-md); font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+
+  #speedBox { display: flex; gap: 3px; }
+  #speedBox button { width: 30px; height: 26px; font-size: var(--fs-md); padding: 0; }
+  #speedBox button.active { background: rgba(255,207,94,.22); border-color: var(--gold); }
+  #topBtns { display: flex; gap: 4px; padding-left: 8px; border-left: 1px solid var(--border); }
+  #topBtns button { width: 30px; height: 27px; padding: 0; font-size: var(--fs-md); }
 
   /* ---------- 底部工具栏 ---------- */
-  #toolbar { bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; padding: 8px 12px 10px; max-width: 96vw; }
-  .toolGroup { display: flex; flex-direction: column; gap: 3px; }
-  .toolGroup .gname { font-size: 10px; color: var(--text-dim); text-align: center; letter-spacing: 2px; }
+  #toolbar {
+    bottom: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: stretch; gap: 8px; padding: 7px 10px 8px;
+    max-width: calc(100vw - 20px);
+  }
+  #toolGroupWrap { display: flex; align-items: flex-end; gap: 8px; overflow-x: auto; scrollbar-width: thin; min-width: 0; }
+  #toolGroupWrap::-webkit-scrollbar { height: 4px; }
+  #toolGroupWrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 2px; }
+  .toolGroup { display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; }
+  .toolGroup .gname { font-size: 9px; color: var(--text-mute); text-align: center; letter-spacing: 2px; }
   .toolGroup .gbtns { display: flex; gap: 4px; }
   .toolBtn {
-    width: 62px; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    position: relative; border-radius: 8px;
+    width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    position: relative; border-radius: var(--r-md); padding: 0;
   }
-  .toolBtn .icon { font-size: 17px; line-height: 1; }
-  .toolBtn .tname { font-size: 11px; }
-  .toolBtn .price { font-size: 9px; color: var(--gold); font-variant-numeric: tabular-nums; }
-  .toolBtn .key { position: absolute; top: 1px; right: 3px; font-size: 8px; color: var(--text-dim); }
-  .toolBtn.active { border-color: var(--gold); background: rgba(255,207,94,0.18); }
-  .toolBtn.locked { opacity: 0.5; }
-  .toolBtn .lockTag { position: absolute; bottom: 1px; left: 3px; font-size: 8px; color: #ffb0a0; }
+  .toolBtn .icon {
+    width: 22px; height: 22px; display: grid; place-items: center;
+    background: rgba(255,255,255,.06); border-radius: 5px; font-size: 14px; line-height: 1;
+  }
+  .toolBtn .tname { font-size: var(--fs-sm); line-height: 1.1; }
+  .toolBtn .price { font-size: var(--fs-xs); color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1; }
+  .toolBtn .key { position: absolute; top: 2px; right: 4px; font-size: 9px; color: var(--text-mute); }
+  .toolBtn.active { border-color: var(--gold); background: rgba(255,207,94,.15); }
+  .toolBtn.active::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--gold); border-radius: 1px; }
+  .toolBtn.locked { opacity: .45; }
+  .toolBtn.locked .lockTag { display: block; }
+  .toolBtn .lockTag { display: none; position: absolute; bottom: 2px; left: 4px; font-size: 9px; color: #ffb0a0; }
 
-  /* ---------- RCI 需求条 ---------- */
-  #rciBox { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
-  #rciBox .rci { display: flex; align-items: center; gap: 5px; font-size: 10px; }
-  #rciBox .bar { width: 66px; height: 10px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative; }
-  #rciBox .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: all .4s; }
+  #rciBox { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 8px; border-left: 1px solid var(--border); flex: 0 0 auto; }
+  #rciBox .rci { display: flex; align-items: center; gap: 5px; font-size: var(--fs-xs); }
+  #rciBox .bar { width: 54px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; position: relative; }
+  #rciBox .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; transition: all .4s; }
   #rciBox .r { color: var(--green); } #rciBox .c { color: var(--blue); } #rciBox .i { color: var(--gold); }
+
+  #toolInfo { width: 178px; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding-left: 10px; border-left: 1px solid var(--border); }
+  #toolInfo .ti-name { font-size: var(--fs-base); font-weight: 700; color: var(--gold); }
+  #toolInfo .ti-cost { font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  #toolInfo .ti-desc { font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
   /* ---------- 小地图 ---------- */
   #minimapBox { right: 12px; bottom: 12px; padding: 6px; }
-  #minimap { width: 148px; height: 148px; display: block; image-rendering: pixelated; border-radius: 6px; cursor: crosshair; }
-  #minimapTitle { font-size: 10px; color: var(--text-dim); text-align: center; margin-top: 4px; }
+  #minimap { width: 148px; height: 148px; display: block; image-rendering: pixelated; border-radius: var(--r-sm); cursor: crosshair; }
+  #minimapTitle { font-size: var(--fs-xs); color: var(--text-mute); text-align: center; margin-top: 4px; }
 
   /* ---------- 悬停信息 ---------- */
-  #tooltip { left: 12px; bottom: 12px; padding: 8px 12px; font-size: 12px; line-height: 1.55; max-width: 320px; pointer-events: none; white-space: pre-line; display: none; }
-  #tooltip .tt-title { color: var(--gold); font-weight: bold; }
+  #tooltip { left: 12px; bottom: 12px; padding: 9px 12px; font-size: var(--fs-md); line-height: 1.6; max-width: 330px; pointer-events: none; white-space: pre-line; display: none; color: var(--text-dim); }
+  #tooltip .tt-title { color: var(--gold); font-weight: 700; font-size: var(--fs-base); margin-bottom: 2px; }
 
   /* ---------- 右侧面板 ---------- */
-  .panel { top: 54px; right: 12px; width: 300px; padding: 14px 16px; display: none; }
-  .panel.show { display: block; }
-  .panel h3 { font-size: 14px; margin-bottom: 10px; color: var(--gold); }
-  .panel .row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+  .panel { top: 66px; right: 12px; width: 320px; padding: 12px 14px 14px; display: none; }
+  .panel.show { display: block; animation: panelIn .18s ease-out; }
+  @keyframes panelIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  .panelHead { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+  .panelHead h3 { font-size: var(--fs-base); color: var(--gold); font-weight: 700; }
+  .panelClose { width: 22px; height: 22px; padding: 0; font-size: var(--fs-md); line-height: 1; color: var(--text-mute); }
+  .panelClose:hover { color: var(--text); }
+  .panel .row { display: flex; justify-content: space-between; font-size: var(--fs-md); padding: 3px 0; }
   .panel .row .lab { color: var(--text-dim); }
-  .panel .row .num { font-variant-numeric: tabular-nums; font-weight: bold; }
-  .panel .sep { border-top: 1px solid rgba(255,255,255,0.1); margin: 8px 0; }
+  .panel .row .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .panel .sep { border-top: 1px solid var(--border); margin: 8px 0; }
   .panel input[type=range] { width: 100%; accent-color: var(--gold); }
   .hbarRow { margin: 5px 0; }
-  .hbarRow .hl { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; }
-  .hbarRow .hbar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
-  .hbarRow .hfill { height: 100%; border-radius: 3px; transition: width .5s; }
+  .hbarRow .hl { display: flex; justify-content: space-between; font-size: var(--fs-sm); margin-bottom: 2px; color: var(--text-dim); }
+  .hbarRow .hbar { height: 7px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+  .hbarRow .hfill { height: 100%; border-radius: 2px; transition: width .5s; }
+  .hf-edu { background: #59d95c; } .hf-health { background: #ff7a9a; } .hf-safety { background: #4aa8ff; }
+  .hf-leisure { background: #9fce6a; } .hf-pol { background: #a88f50; } .hf-cong { background: #ff6a4a; }
+  .hf-lv { background: var(--gold); }
   .achGrid { display: grid; grid-template-columns: 1fr; gap: 5px; max-height: 46vh; overflow-y: auto; }
-  .achItem { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.05); font-size: 11px; }
+  .achItem { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-sm); background: rgba(255,255,255,0.05); font-size: var(--fs-sm); }
   .achItem .ico { font-size: 16px; }
   .achItem.locked { opacity: 0.42; }
-  .achItem .an { font-weight: bold; }
-  .achItem .ad { color: var(--text-dim); }
+  .achItem .an { font-weight: 700; }
+  .achItem .ad { color: var(--text-mute); }
   .achItem .ab { margin-left: auto; color: var(--gold); white-space: nowrap; }
 
   /* ---------- Toast ---------- */
-  #toasts { top: 54px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
+  #toasts { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
   .toast {
-    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
-    padding: 7px 16px; font-size: 13px; display: flex; gap: 8px; align-items: center;
-    animation: tin .3s ease-out; box-shadow: 0 3px 12px rgba(0,0,0,.4);
+    background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--border);
+    border-radius: var(--r-md); padding: 7px 14px; font-size: var(--fs-base);
+    display: flex; gap: 8px; align-items: center;
+    animation: tin .25s ease-out; box-shadow: var(--shadow-sm);
   }
-  .toast.good { border-color: rgba(89,217,92,.55); }
-  .toast.bad { border-color: rgba(255,106,90,.55); }
-  .toast.gold { border-color: rgba(255,207,94,.65); background: rgba(70,56,18,.92); }
-  .toast.out { opacity: 0; transform: translateY(-8px); transition: all .4s; }
-  @keyframes tin { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+  .toast.good { border-left-color: var(--green); }
+  .toast.bad { border-left-color: var(--red); }
+  .toast.gold { border-left-color: var(--gold); background: rgba(70,56,18,.94); }
+  .toast.out { opacity: 0; transform: translateY(-8px); transition: all .35s; }
+  @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 
   /* ---------- 弹窗 ---------- */
-  .modalWrap { position: absolute; inset: 0; background: rgba(5,8,16,0.62); display: flex; align-items: center; justify-content: center; z-index: 50; }
-  .modal { width: 460px; max-width: 92vw; padding: 26px 30px; }
+  .modalWrap { position: absolute; inset: 0; background: rgba(5,8,16,0.66); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal { width: 470px; max-width: 92vw; padding: 26px 30px; }
   .modal h1 { font-size: 24px; color: var(--gold); text-align: center; letter-spacing: 4px; margin-bottom: 4px; }
-  .modal .sub { text-align: center; color: var(--text-dim); font-size: 12px; margin-bottom: 16px; letter-spacing: 6px; }
-  .modal p { font-size: 13px; line-height: 1.8; color: var(--text); margin: 8px 0; }
-  .modal .hint { color: var(--text-dim); font-size: 12px; }
+  .modal .sub { text-align: center; color: var(--text-mute); font-size: var(--fs-md); margin-bottom: 16px; letter-spacing: 6px; }
+  .modal p { font-size: var(--fs-base); line-height: 1.8; color: var(--text); margin: 8px 0; }
+  .modal .hint { color: var(--text-dim); font-size: var(--fs-md); }
   .modal input[type=text] {
-    width: 100%; padding: 8px 12px; font-size: 15px; border-radius: 6px;
-    border: 1px solid var(--panel-border); background: rgba(255,255,255,0.07); color: var(--text); outline: none; user-select: text;
+    width: 100%; padding: 9px 12px; font-size: var(--fs-lg); border-radius: var(--r-sm);
+    border: 1px solid var(--border); background: rgba(255,255,255,0.07); color: var(--text); outline: none; user-select: text;
   }
+  .modal input[type=text]:focus { border-color: var(--gold); }
   .modal .bigBtn {
-    width: 100%; padding: 11px; font-size: 16px; font-weight: bold; letter-spacing: 6px;
-    background: rgba(255,207,94,0.25); border: 1px solid var(--gold); border-radius: 8px; margin-top: 14px;
+    width: 100%; padding: 11px; font-size: 16px; font-weight: 700; letter-spacing: 6px;
+    background: rgba(255,207,94,0.25); border: 1px solid var(--gold); border-radius: var(--r-md); margin-top: 14px;
   }
   .modal .bigBtn:hover { background: rgba(255,207,94,0.4); }
   .modal .closeRow { text-align: center; margin-top: 14px; }
-  .modal .closeRow button { padding: 6px 26px; font-size: 13px; }
-  .kbd { display: inline-block; background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 6px; font-size: 11px; margin: 0 2px; }
+  .modal .closeRow button { padding: 6px 26px; font-size: var(--fs-base); }
+  .kbd { display: inline-block; background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 6px; font-size: var(--fs-sm); margin: 0 2px; }
 
-  #fps { position: absolute; left: 12px; top: 10px; font-size: 10px; color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
+  #fps { position: absolute; left: 12px; top: 10px; font-size: var(--fs-xs); color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width: 1440px) {
+    #topbar { gap: 8px; }
+    .stat { padding: 4px 7px; gap: 6px; }
+    .lvBar { display: none; }
+  }
+  @media (max-width: 1240px) {
+    .stat .label { display: none; }
+    #toolInfo { display: none; }
+    #toolGroupWrap { gap: 6px; }
+    .toolBtn { width: 54px; height: 54px; }
+  }
+  @media (max-width: 1060px) {
+    #topbar { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+    .tbClock { border-left: none; }
+    #dateVal { display: none; }
+  }
+  @media (max-width: 880px) {
+    .tbStats .stat:nth-child(3), .tbStats .stat:nth-child(4) { display: none; }
+    #rciBox { display: none; }
+    #minimap { width: 118px; height: 118px; }
+    #minimapTitle { display: none; }
+    .panel { width: min(320px, calc(100vw - 20px)); }
+  }
+  @media (max-width: 640px) {
+    #topBtns button:nth-child(3), #topBtns button:nth-child(5) { display: none; }
+    #speedBox button { width: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
 </style>
 </head>
 <body>
 <canvas id="renderCanvas"></canvas>
 <div id="fps"></div>
 
-<!-- 顶栏 -->
+<!-- 顶栏：品牌 / 核心指标 / 时间与控制 -->
 <div id="topbar" class="hud card">
-  <span id="cityName">新城</span>
-  <span id="levelBadge" class="lv lv1">🏕️ Lv1 荒野营地</span>
-  <span id="seasonChip">🌸春 ☀️晴</span>
-  <span class="stat"><span class="label">年月</span><span class="val" id="dateVal">2027.01</span></span>
-  <span class="stat"><span class="label">资金</span><span class="val" id="moneyVal">¥20000</span></span>
-  <span class="stat"><span class="label">人口</span><span class="val" id="popVal">0</span></span>
-  <span class="stat"><span class="label">幸福</span><span class="val" id="happyVal">55</span></span>
-  <span class="stat"><span class="label">就业</span><span class="val" id="empVal">100%</span></span>
+  <div class="tbBrand">
+    <span id="cityName">新城</span>
+    <span id="levelBadge" class="lv lv1">🏕️ Lv1 荒野营地</span>
+    <div class="lvBar" title="进化进度"><i id="lvFill"></i></div>
+  </div>
+  <div class="tbStats">
+    <div class="stat" id="statMoney" title="资金">
+      <span class="ico">💰</span>
+      <div class="body"><span class="label">资金</span><span class="val" id="moneyVal">¥20000</span></div>
+    </div>
+    <div class="stat" title="人口">
+      <span class="ico">👥</span>
+      <div class="body"><span class="label">人口</span><span class="val" id="popVal">0</span></div>
+    </div>
+    <div class="stat" id="statHappy" title="幸福度">
+      <span class="ico">😊</span>
+      <div class="body"><span class="label">幸福</span><span class="val" id="happyVal">55</span></div>
+    </div>
+    <div class="stat" id="statEmp" title="就业率">
+      <span class="ico">💼</span>
+      <div class="body"><span class="label">就业</span><span class="val" id="empVal">100%</span></div>
+    </div>
+  </div>
+  <div class="tbClock">
+    <span id="seasonChip">🌸春 ☀️晴</span>
+    <span id="dateVal">2027.01</span>
+  </div>
   <div id="speedBox">
-    <button id="spd0" title="暂停">⏸</button>
+    <button id="spd0" title="暂停 (F2)">⏸</button>
     <button id="spd1" class="active" title="正常">▶</button>
     <button id="spd2" title="快速">▶▶</button>
     <button id="spd3" title="极速">▶▶▶</button>
   </div>
   <div id="topBtns">
-    <button id="btnTraffic" title="交通热力视图">🚗</button>
-    <button id="btnBudget" title="预算">💰</button>
-    <button id="btnStats" title="统计">📊</button>
-    <button id="btnAch" title="成就">🏆</button>
-    <button id="btnHelp" title="帮助">❔</button>
-    <button id="btnMute" title="声音">🔊</button>
+    <button id="btnTraffic" title="交通热力视图 (H)">🚗</button>
+    <button id="btnBudget" title="市政预算">💰</button>
+    <button id="btnStats" title="城市统计">📊</button>
+    <button id="btnAch" title="成就与目标">🏆</button>
+    <button id="btnHelp" title="操作说明">❔</button>
+    <button id="btnMute" title="声音开关">🔊</button>
   </div>
 </div>
 
@@ -188,31 +305,32 @@
 
 <!-- 预算面板 -->
 <div id="panelBudget" class="panel hud card">
-  <h3>💰 市政预算</h3>
+  <div class="panelHead"><h3>💰 市政预算</h3><button class="panelClose" data-panel="panelBudget" aria-label="关闭">✕</button></div>
   <div class="row"><span class="lab">住宅税收入</span><span class="num" id="incR">¥0</span></div>
   <div class="row"><span class="lab">商业税收入</span><span class="num" id="incC">¥0</span></div>
   <div class="row"><span class="lab">工业税收入</span><span class="num" id="incI">¥0</span></div>
   <div class="row"><span class="lab">月总收入</span><span class="num" id="incT" style="color:var(--green)">¥0</span></div>
   <div class="row"><span class="lab">月总支出</span><span class="num" id="expT" style="color:var(--red)">¥0</span></div>
   <div class="row"><span class="lab">月结余</span><span class="num" id="netT">¥0</span></div>
+  <div class="row"><span class="lab">较上月</span><span class="num" id="netDelta" style="color:var(--text-mute)">—</span></div>
   <div class="sep"></div>
-  <div class="row"><span class="lab">税率（%）： <b id="taxLabel">9</b></span><span class="num hint" style="color:var(--text-dim);font-size:10px">9% 为心理平衡点</span></div>
+  <div class="row"><span class="lab">税率（%）： <b id="taxLabel">9</b></span><span class="num" style="color:var(--text-mute);font-size:var(--fs-xs)">9% 为心理平衡点</span></div>
   <input type="range" id="taxSlider" min="0" max="20" step="1" value="9">
-  <div class="hint" style="font-size:10px;color:var(--text-dim);margin-top:6px">高税收来钱快但市民会不高兴；赤字时民生服务停摆。</div>
+  <div class="hint" style="font-size:var(--fs-xs);color:var(--text-mute);margin-top:6px">高税收来钱快但市民会不高兴；赤字时民生服务停摆。</div>
 </div>
 
 <!-- 统计面板 -->
 <div id="panelStats" class="panel hud card">
-  <h3>📊 城市统计</h3>
+  <div class="panelHead"><h3>📊 城市统计</h3><button class="panelClose" data-panel="panelStats" aria-label="关闭">✕</button></div>
   <div class="row"><span class="lab">城市等级</span><span class="num" id="lvStat" style="color:var(--gold)">Lv1 荒野营地</span></div>
-  <div class="hbarRow"><div class="hl"><span>进化进度（人口）</span><span id="vLv">0 / 100</span></div><div class="hbar"><div class="hfill" id="bLv" style="background:var(--gold)"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>进化进度（人口）</span><span id="vLv">0 / 100</span></div><div class="hbar"><div class="hfill hf-lv" id="bLv"></div></div></div>
   <div class="sep"></div>
-  <div class="hbarRow"><div class="hl"><span>教育覆盖</span><span id="vEdu">0%</span></div><div class="hbar"><div class="hfill" id="bEdu" style="background:#59d95c"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>医疗覆盖</span><span id="vHealth">0%</span></div><div class="hbar"><div class="hfill" id="bHealth" style="background:#ff7a9a"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>治安覆盖</span><span id="vSafety">0%</span></div><div class="hbar"><div class="hfill" id="bSafety" style="background:#4aa8ff"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>休闲覆盖</span><span id="vLeisure">0%</span></div><div class="hbar"><div class="hfill" id="bLeisure" style="background:#9fce6a"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>污染程度</span><span id="vPol">0%</span></div><div class="hbar"><div class="hfill" id="bPol" style="background:#a88f50"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>交通拥堵</span><span id="vCong">0%</span></div><div class="hbar"><div class="hfill" id="bCong" style="background:#ff6a4a"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>教育覆盖</span><span id="vEdu">0%</span></div><div class="hbar"><div class="hfill hf-edu" id="bEdu"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>医疗覆盖</span><span id="vHealth">0%</span></div><div class="hbar"><div class="hfill hf-health" id="bHealth"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>治安覆盖</span><span id="vSafety">0%</span></div><div class="hbar"><div class="hfill hf-safety" id="bSafety"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>休闲覆盖</span><span id="vLeisure">0%</span></div><div class="hbar"><div class="hfill hf-leisure" id="bLeisure"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>污染程度</span><span id="vPol">0%</span></div><div class="hbar"><div class="hfill hf-pol" id="bPol"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>交通拥堵</span><span id="vCong">0%</span></div><div class="hbar"><div class="hfill hf-cong" id="bCong"></div></div></div>
   <div class="sep"></div>
   <div class="row"><span class="lab">电力需求 / 容量</span><span class="num" id="powerT">0 / 0</span></div>
   <div class="row"><span class="lab">供水需求 / 容量</span><span class="num" id="waterT">0 / 0</span></div>
@@ -223,11 +341,11 @@
 
 <!-- 成就面板 -->
 <div id="panelAch" class="panel hud card">
-  <h3>🏆 成就与目标</h3>
+  <div class="panelHead"><h3>🏆 成就与目标</h3><button class="panelClose" data-panel="panelAch" aria-label="关闭">✕</button></div>
   <div class="achGrid" id="achGrid"></div>
 </div>
 
-<!-- Toast 容器 -->
+<!-- Toast -->
 <div id="toasts" class="hud"></div>
 
 <!-- 开局弹窗 -->
@@ -265,7 +383,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=21"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=22"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -277,14 +395,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=21"></script>
-<script src="js/audio.js?v=21"></script>
-<script src="js/city.js?v=21"></script>
-<script src="js/traffic.js?v=21"></script>
-<script src="js/models.js?v=21"></script>
-<script src="js/world.js?v=21"></script>
-<script src="js/fx.js?v=21"></script>
-<script src="js/ui.js?v=21"></script>
-<script src="js/main.js?v=21"></script>
+<script src="js/system.js?v=22"></script>
+<script src="js/audio.js?v=22"></script>
+<script src="js/city.js?v=22"></script>
+<script src="js/traffic.js?v=22"></script>
+<script src="js/models.js?v=22"></script>
+<script src="js/world.js?v=22"></script>
+<script src="js/fx.js?v=22"></script>
+<script src="js/ui.js?v=22"></script>
+<script src="js/main.js?v=22"></script>
 </body>
 </html>

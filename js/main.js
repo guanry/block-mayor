@@ -352,7 +352,7 @@ const Main = {
     this.cityDirty = true;
     UI.refreshHUD(city);
     UI.refreshRCI(city);
-    UI.refreshBudget();
+    UI.noteMonthEnd(city);
     UI.drainEvents(city);
     AudioSys.play('month');
     /* 城市进化：彩屑 + 音效 + 视觉升级 */
