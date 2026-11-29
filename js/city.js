@@ -132,6 +132,7 @@ class City {
     this.hall = { x: hx, y: hy };
     const hb = this.makeBld('hall', 0, 0);
     hb.foot = FOOT_HALL;
+    hb.rot = 0;
     const anchor = this.tile(hx, hy);
     anchor.bld = hb;
     for (const [fx, fy] of FOOT_HALL) {
@@ -158,6 +159,43 @@ class City {
       powered: false, watered: false, onFire: false, burn: 0, spread: false,
       mood: 0, abandoned: false, abandonT: 0, offline: 0,
     };
+  }
+
+  /* ---------- 多格占地朝向 ----------
+     根据锚点邻接道路自动旋转 footprint：门脸（本地 +z）朝路，主体落在路的对侧。
+     这样医院/学校等公共建筑在道路四边都能放，而不是只能放北侧。
+     返回旋转后的 footprint（相对锚点偏移），无合法朝向返回 null。 */
+  _rotFoot(fp, r) {
+    if (!r) return fp;
+    return fp.map(([dx, dy]) => r === 1 ? [-dy, dx] : r === 2 ? [-dx, -dy] : [dy, -dx]);
+  }
+  _footFits(fp, x, y) {
+    for (const [fx, fy] of fp) {
+      const ft = this.tile(x + fx, y + fy);
+      if (!ft || ft.terrain === T_WATER || ft.road || ft.bridge || ft.bld || ft.hold || ft.zone !== Z_NONE) return false;
+    }
+    return true;
+  }
+  /* 返回 { foot, rot }：rot 为选中的旋转序号（0/1/2/3），供渲染对齐门脸朝向 */
+  resolveFootWithRot(toolId, x, y) {
+    const T = TOOLS[toolId];
+    if (!T || !T.footprint || T.footprint.length < 2) return null;
+    const base = T.footprint;
+    /* 机场跑道方向固定（航班/世界原型依赖 x 轴朝向），不旋转 */
+    if (toolId === 'airport') return this._footFits(base, x, y) ? { foot: base, rot: 0 } : null;
+    const rN = !!this.tile(x, y - 1)?.road, rS = !!this.tile(x, y + 1)?.road;
+    const rW = !!this.tile(x - 1, y)?.road, rE = !!this.tile(x + 1, y)?.road;
+    /* 优先让门脸朝有路的一侧；路在北/南/东/西分别对应旋转 2/0/3/1 */
+    const order = rS ? [0, 2, 1, 3] : rN ? [2, 0, 3, 1] : rE ? [3, 1, 0, 2] : rW ? [1, 3, 0, 2] : [0, 2, 1, 3];
+    for (const r of order) {
+      const fp = this._rotFoot(base, r);
+      if (this._footFits(fp, x, y)) return { foot: fp, rot: r };
+    }
+    return null;
+  }
+  resolveFoot(toolId, x, y) {
+    const r = this.resolveFootWithRot(toolId, x, y);
+    return r ? r.foot : null;
   }
 
   /* ---------- 放置规则 ---------- */
@@ -205,14 +243,9 @@ class City {
     if (t.road || t.bridge) return { ok: false, reason: '道路不可建造' };
     if (t.bld || t.hold) return { ok: false, reason: '此处已有建筑' };
     if (t.zone !== Z_NONE) return { ok: false, reason: '请先推平分区' };
-    /* 多格 footprint：逐一校验（如机场跑道） */
-    if (T.footprint) {
-      for (const [fx, fy] of T.footprint) {
-        const ft = this.tile(x + fx, y + fy);
-        if (!ft) return { ok: false, reason: '超出城市边界' };
-        if (ft.terrain === T_WATER) return { ok: false, reason: '占地范围内有水面' };
-        if (ft.road || ft.bld || ft.hold || ft.zone !== Z_NONE) return { ok: false, reason: '占地范围内被占用（道路/建筑/分区）' };
-      }
+    /* 多格 footprint：按邻路自动选朝向，校验实际占格 */
+    if (T.footprint && !this.resolveFoot(toolId, x, y)) {
+      return { ok: false, reason: '占地范围内无可用空间（4 个朝向都放不下）' };
     }
     return { ok: true };
   }
@@ -274,12 +307,15 @@ class City {
     if (t.terrain === T_TREE) t.terrain = T_GRASS;
     const b = this.makeBld(toolId, 0, 0);
     if (T.footprint) {
-      b.foot = T.footprint;
-      for (const [fx, fy] of T.footprint) {
+      /* 记录实际朝向（依邻路旋转），后续渲染/推平都以它为准 */
+      const info = this.resolveFootWithRot(toolId, x, y);
+      b.foot = info.foot;
+      b.rot = info.rot;
+      for (const [fx, fy] of info.foot) {
         const ft = this.tile(x + fx, y + fy);
         if (ft.terrain === T_TREE) ft.terrain = T_GRASS;
         ft.partOf = t.i;
-        if (fx !== 0 || fy !== 0) ft.hold = true;
+        ft.hold = true;   // 全部占格都锁定（含锚点），推平任一格整体拆除
       }
     }
     t.bld = b;

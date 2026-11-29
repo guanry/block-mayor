@@ -1269,14 +1269,17 @@ const World = {
         glbDesired.set(t.i, { key: mkey, x: t.x, y: t.y, ry: yawG });
         continue;
       }
-      /* 门窗（本地 +z 面）优先朝邻接道路：分区楼房 + 所有多格公共设施门脸；
-         四向无路时分区按 variant 随机，其余默认朝南。机场跑道保持固定朝向 */
+      /* 门窗（本地 +z 面）朝向：
+         多格公共设施用放置时记录的旋转 b.rot（与邻路一致，含 fallback），门脸必朝路；
+         分区楼房按邻接道路朝向，四向无路时按 variant 随机；机场跑道固定。 */
       let yaw = 0;
-      if ((b.zone && b.level > 0) || (b.foot && b.foot.length > 1 && b.type !== 'airport')) {
+      if (b.foot && b.foot.length > 1 && b.type !== 'airport') {
+        yaw = (b.rot || 0) * Math.PI / 2;
+      } else if (b.zone && b.level > 0) {
         const rN = !!city.tile(t.x, t.y - 1)?.road, rS = !!city.tile(t.x, t.y + 1)?.road;
         const rW = !!city.tile(t.x - 1, t.y)?.road, rE = !!city.tile(t.x + 1, t.y)?.road;
         yaw = rS ? 0 : rE ? Math.PI * 1.5 : rN ? Math.PI : rW ? Math.PI / 2
-            : (b.zone ? (b.variant % 4) * Math.PI / 2 : 0);
+            : (b.variant % 4) * Math.PI / 2;
       }
       const cs = Math.cos(yaw), sn = Math.sin(yaw);
       const parts = this._bldParts(t, b);
@@ -1772,10 +1775,10 @@ const World = {
     const put = (mesh, list) => {
       const mats = [];
       for (const [gx, gy] of list) {
-        /* 贴地：草地 y≈0，路面顶面 y=0.55。浮空会在斜视角下产生 1~2 格视差，
-           让玩家觉得"点这儿却显示在别处" */
+        /* 贴地：草地顶 y≈0，路面顶 y=0.10、桥面顶 y=0.25（见 roadBufs）。
+           浮空会在斜视角下产生 1~2 格视差，让玩家觉得"点这儿却显示在别处" */
         const t = this._city.tile(gx, gy);
-        const y = (t && t.road) ? 0.58 : 0.03;
+        const y = (t && t.road) ? (t.bridge ? 0.27 : 0.12) : 0.03;
         mats.push(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, this.g2w(gx), y, this.g2wz(gy), 1);
       }
       this._setInstances(mesh, mats, null, false);
@@ -1796,7 +1799,7 @@ const World = {
     fq.material.emissiveColor = BABYLON.Color3.FromHexString(hex).scale(0.9);
     fq.material.alpha = 0.3 + Math.abs(Math.sin(this.flashState.t * 12)) * 0.3;
     const ft = this._city.tile(this.flashState.gx, this.flashState.gy);
-    const fy = (ft && ft.road) ? 0.6 : 0.05;
+    const fy = (ft && ft.road) ? (ft.bridge ? 0.28 : 0.13) : 0.05;
     const mats = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, this.g2w(this.flashState.gx), fy, this.g2wz(this.flashState.gy), 1];
     this._setInstances(fq, mats, null, false);
   },

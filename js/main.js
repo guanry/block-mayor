@@ -257,19 +257,29 @@ const Main = {
     if (!this.tool || this.tool === 'inspect') { this.clearOverlay(); return; }
     const T = TOOLS[this.tool];
     const okList = [], badList = [], fillList = [];
+    const canPlace = this.city.canPlace(this.tool, t.x, t.y).ok;
+    if (T.footprint && T.footprint.length > 1) {
+      /* 多格建筑：预览按邻路自动旋转后的实际占格，让用户看清会朝哪边展开 */
+      const foot = this.city.resolveFoot(this.tool, t.x, t.y) || T.footprint;
+      for (const [fx, fy] of foot) {
+        const px = t.x + fx, py = t.y + fy;
+        if (px < 0 || py < 0 || px >= MAP_W || py >= MAP_H) continue;
+        (canPlace ? okList : badList).push([px, py]);
+        fillList.push([px, py]);
+      }
+    } else {
+      (canPlace ? okList : badList).push([t.x, t.y]);
+    }
     if (T.radius) {
-      /* 服务建筑：显示覆盖圈（边缘亮线 + 内部淡填充） */
+      /* 服务建筑：叠加覆盖圈（边缘亮线 + 内部淡填充） */
       const R = T.radius;
       for (let y = Math.max(0, t.y - R); y <= Math.min(MAP_H - 1, t.y + R); y++) {
         for (let x = Math.max(0, t.x - R); x <= Math.min(MAP_W - 1, t.x + R); x++) {
           const d = Math.hypot(x - t.x, y - t.y);
-          if (d <= R) fillList.push([x, y]);
+          if (d <= R && !fillList.some(([fx, fy]) => fx === x && fy === y)) fillList.push([x, y]);
           if (Math.abs(d - R) < 0.55) okList.push([x, y]);
         }
       }
-      (this.city.canPlace(this.tool, t.x, t.y).ok ? okList : badList).push([t.x, t.y]);
-    } else {
-      (this.city.canPlace(this.tool, t.x, t.y).ok ? okList : badList).push([t.x, t.y]);
     }
     World.syncOverlay(okList, badList, fillList);
   },
