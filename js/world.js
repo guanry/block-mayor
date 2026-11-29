@@ -426,19 +426,29 @@ const World = {
   /* 医院招牌：中文像素字，NEAREST 采样保持体素风 */
   _makeHospitalSigns() {
     const defs = [
-      ['hospName', ['医院'], '#8e3f34', '#ffffff', 96],
+      ['hospName', ['医院'], '#8e3f34', '#ffffff', 118],   // 楼顶大牌匾
       ['hospER', ['急诊 入口'], '#22262b', '#ffffff', 50],
       ['hospPharm', ['药房 窗口内'], '#22262b', '#ffffff', 42],
-      ['hospSide', ['健康', '社区'], '#8e3f34', '#ffffff', 84],
+      ['hospSide', ['健康', '社区', '关怀每一步'], '#8e3f34', '#ffffff', 88, [1.15, 1.15, 0.5]],
       ['hallName', ['市政厅'], '#e8e0cc', '#8e3f34', 76],
     ];
-    for (const [name, lines, bg, fg, fontSize] of defs) {
+    for (const [name, lines, bg, fg, fontSize, sizes] of defs) {
       const tex = this._canvasTex((g, S) => {
         g.fillStyle = bg; g.fillRect(0, 0, S, S);
         g.fillStyle = fg;
-        g.font = `bold ${fontSize}px "Microsoft YaHei", "PingFang SC", sans-serif`;
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        lines.forEach((ln, i) => g.fillText(ln, S / 2, S * (i + 0.5) / lines.length));
+        /* 每行独立字号（如侧面牌匾"关怀每一步"小字）：sizes 为比例数组 */
+        const n = lines.length;
+        const weights = sizes || lines.map(() => 1);
+        const total = weights.reduce((a, b) => a + b, 0);
+        let acc = 0;
+        lines.forEach((ln, i) => {
+          const h = weights[i] / total;
+          const fs = Math.round(fontSize * (0.55 + 0.45 * weights[i] / Math.max(...weights)));
+          g.font = `bold ${fs}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+          g.fillText(ln, S / 2, S * (acc + h / 2));
+          acc += h;
+        });
       }, 256);
       const m = new BABYLON.StandardMaterial(name + 'Mat', this.scene);
       m.diffuseTexture = tex;
@@ -977,22 +987,56 @@ const World = {
       p.push({ y: 1.75, w: 0.12, h: 0.28, d: 0.12, c: '#b8b0a4', x: -0.6, z: -0.5 });     // 烟囱
       return p;
     },
+    /* 社区医院：两层红砖 + 整面玻璃幕墙 + 平屋顶十字 + 中文牌匾（参照社区医院实景） */
     hospital4x4() {
-      const p = World.bigBuilding(4, 4, {
-        wall: '#a85444', wall2: '#9c4b3e', trim: '#d8d0bc', plaza: '#cfc8b4',
-        glass: '#a8d4e4', roof: '#d8d8d2',
-      });
-      p.push({ y: 0.26, w: 0.5, h: 0.1, d: 0.14, c: '#e8eaee', x: -0.5, z: 0.9 });        // 病床
-      p.push({ y: 0.26, w: 0.5, h: 0.1, d: 0.14, c: '#e8eaee', x: 0.6, z: 0.9 });
-      p.push({ y: 0.3, w: 0.16, h: 0.06, d: 0.12, c: '#cfe0ea', x: -0.5, z: 0.8 });
-      p.push({ y: 0.3, w: 0.16, h: 0.06, d: 0.12, c: '#cfe0ea', x: 0.6, z: 0.8 });
-      p.push({ y: 0.34, w: 0.6, h: 0.04, d: 0.1, c: '#c9a56a', x: -0.8, z: -0.5 });       // 接待台
-      p.push({ y: 1.22, w: 0.4, h: 0.1, d: 0.4, c: '#4a4a4a' });                            // 屋顶十字
-      p.push({ y: 1.34, w: 0.14, h: 0.32, d: 0.1, c: '#4a4a4a' });
-      p.push({ y: 1.34, w: 0.38, h: 0.14, d: 0.1, c: '#4a4a4a' });
-      p.push({ y: 1.36, w: 0.1, h: 0.28, d: 0.12, c: '#f2f2ee' });
-      p.push({ y: 1.36, w: 0.34, h: 0.1, d: 0.12, c: '#f2f2ee' });
-      p.push({ y: 1.16, w: 0.2, h: 0.12, d: 0.2, c: '#8a8f96', x: 1.4, z: -1.2 });         // 屋顶设备
+      const brick = '#a85444', brick2 = '#954839', trim = '#d8d0bc', glass = '#a8d4e4';
+      const p = [
+        /* 台基与台阶 */
+        { y: 0.04, w: 3.94, h: 0.08, d: 3.94, c: '#cfc8b4' },
+        { y: 0.09, w: 3.7, h: 0.04, d: 3.7, c: '#e2dccb' },
+        { y: 0.045, w: 1.7, h: 0.06, d: 0.4, c: '#bfb7a4', z: 1.86 },
+        { y: 0.075, w: 1.5, h: 0.04, d: 0.3, c: '#e2dccb', z: 1.84 },
+        /* —— 一层（红砖框架 + 玻璃门厅）—— */
+        { y: 0.34, w: 3.78, h: 0.46, d: 0.08, c: brick, z: -1.86 },              // 后墙
+        { y: 0.34, w: 0.08, h: 0.46, d: 3.7, c: brick, x: -1.86 },                // 左墙
+        { y: 0.34, w: 0.08, h: 0.46, d: 3.7, c: brick, x: 1.86 },                 // 右墙
+        { y: 0.34, w: 0.34, h: 0.46, d: 0.12, c: brick, x: -1.68, z: 1.84 },      // 前脸砖柱
+        { y: 0.34, w: 0.34, h: 0.46, d: 0.12, c: brick, x: 1.68, z: 1.84 },
+        { y: 0.34, w: 0.12, h: 0.46, d: 0.12, c: brick, x: 0, z: 1.84 },          // 中柱
+        { y: 0.34, w: 3.1, h: 0.4, d: 0.04, c: glass, glass: true, z: 1.83, x: -0.34 }, // 左玻璃（急诊）
+        { y: 0.34, w: 3.1, h: 0.4, d: 0.04, c: glass, glass: true, z: 1.83, x: 0.34 },  // 右玻璃（药房）
+        { y: 0.62, w: 3.9, h: 0.06, d: 3.9, c: trim },                            // 楼层石带
+        /* 一层室内：急诊床位 / 药房柜台 / 分诊台 */
+        { y: 0.28, w: 0.56, h: 0.1, d: 0.2, c: '#e8eaee', x: -1.15, z: 1.3 },
+        { y: 0.34, w: 0.18, h: 0.06, d: 0.16, c: '#cfe0ea', x: -1.15, z: 1.2 },
+        { y: 0.3, w: 0.9, h: 0.12, d: 0.26, c: '#c9a56a', x: 0.95, z: 1.3 },      // 药房柜台
+        { y: 0.36, w: 0.14, h: 0.2, d: 0.14, c: '#6fbf5f', x: 0.6, z: 1.28 },     // 绿植
+        /* —— 二层（整面玻璃幕墙）—— */
+        { y: 0.9, w: 3.78, h: 0.5, d: 0.08, c: brick2, z: -1.86 },
+        { y: 0.9, w: 0.08, h: 0.5, d: 3.7, c: brick2, x: -1.86 },
+        { y: 0.9, w: 0.08, h: 0.5, d: 3.7, c: brick2, x: 1.86 },
+        { y: 0.9, w: 0.28, h: 0.5, d: 0.1, c: brick2, x: -1.78, z: 1.84 },
+        { y: 0.9, w: 0.28, h: 0.5, d: 0.1, c: brick2, x: 1.78, z: 1.84 },
+        { y: 0.9, w: 3.3, h: 0.46, d: 0.04, c: glass, glass: true, z: 1.84 },     // 整面玻璃
+        { y: 1.08, w: 3.9, h: 0.14, d: 0.12, c: brick, z: 1.84 },                 // 牌匾砖墙横带
+        { y: 1.15, w: 3.9, h: 0.06, d: 3.9, c: trim },                            // 檐口
+        /* 二层室内病床（透过玻璃可见） */
+        { y: 0.74, w: 0.5, h: 0.1, d: 0.18, c: '#e8eaee', x: -1.1, z: 1.35 },
+        { y: 0.8, w: 0.16, h: 0.05, d: 0.14, c: '#cfe0ea', x: -1.1, z: 1.26 },
+        { y: 0.74, w: 0.5, h: 0.1, d: 0.18, c: '#e8eaee', x: 0, z: 1.35 },
+        { y: 0.8, w: 0.16, h: 0.05, d: 0.14, c: '#cfe0ea', x: 0, z: 1.26 },
+        { y: 0.74, w: 0.5, h: 0.1, d: 0.18, c: '#e8eaee', x: 1.1, z: 1.35 },
+        { y: 0.8, w: 0.16, h: 0.05, d: 0.14, c: '#cfe0ea', x: 1.1, z: 1.26 },
+        /* 屋顶大白十字（黑描边 + 白面） */
+        { y: 1.42, w: 0.42, h: 0.12, d: 0.12, c: '#3a3a3a' },
+        { y: 1.68, w: 0.16, h: 0.44, d: 0.12, c: '#3a3a3a' },
+        { y: 1.68, w: 0.44, h: 0.16, d: 0.12, c: '#3a3a3a' },
+        { y: 1.47, w: 0.36, h: 0.06, d: 0.13, c: '#f4f6f8' },
+        { y: 1.72, w: 0.1, h: 0.36, d: 0.13, c: '#f4f6f8' },
+        { y: 1.72, w: 0.36, h: 0.1, d: 0.13, c: '#f4f6f8' },
+        { y: 1.22, w: 0.26, h: 0.12, d: 0.26, c: '#8a8f96', x: 1.4, z: -1.2 },   // 屋顶设备
+      ];
+      for (let i = -2; i <= 2; i++) p.push({ y: 0.9, w: 0.07, h: 0.48, d: 0.07, c: brick2, x: i * 0.66, z: 1.865 }); // 竖窗框
       return p;
     },
     police2x2() {
@@ -1309,10 +1353,11 @@ const World = {
           this._pushBox(signs[key], null, ox + px, ly + lift, oz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
         };
         if (b.type === 'hospital') {
-          sign('hospName', 0, 0.6, hd - 0.02, Math.min(1.4, fpW * 0.4), 0.16);   // 医院（楼层间石带）
-          sign('hospER', -hw * 0.46, 0.57, hd - 0.02, Math.min(0.9, fpW * 0.22), 0.12);
-          sign('hospPharm', hw * 0.46, 0.57, hd - 0.02, Math.min(0.9, fpW * 0.22), 0.12);
-          sign('hospSide', hw - 0.02, 0.82, 0, Math.min(0.24, fpH * 0.16), Math.min(0.6, fpH * 0.4), Math.PI / 2);
+          /* 新院楼前脸在本地 z≈1.84：牌匾贴 1.91；大牌匾在二层砖墙上，小牌在一层石带 */
+          sign('hospName', 0, 1.08, hd - 0.09, Math.min(1.7, fpW * 0.44), 0.15);
+          sign('hospER', -hw * 0.47, 0.58, hd - 0.09, Math.min(0.9, fpW * 0.23), 0.12);
+          sign('hospPharm', hw * 0.47, 0.58, hd - 0.09, Math.min(0.95, fpW * 0.24), 0.12);
+          sign('hospSide', hw - 0.09, 0.9, 0, Math.min(0.28, fpH * 0.16), Math.min(0.72, fpH * 0.42), Math.PI / 2);
         } else {
           sign('hallName', 0, 0.6, hd - 0.02, Math.min(0.9, fpW * 0.3), 0.14);
         }
