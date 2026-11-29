@@ -68,9 +68,7 @@ const World = {
     gm.diffuseTexture = this._texGrass();
     gm.diffuseTexture.uScale = MAP_W; gm.diffuseTexture.vScale = MAP_H;
     gm.specularColor = new BABYLON.Color3(0, 0, 0);
-    gm.emissiveTexture = gm.diffuseTexture;   // 夜间微光按草地纹理调制
     ground.material = gm;
-    this.groundMat = gm;
     ground.isPickable = true;
     ground.freezeWorldMatrix();
     this.ground = ground;
@@ -168,7 +166,7 @@ const World = {
       const m = new BABYLON.StandardMaterial('ztMat' + z, scene);
       m.diffuseColor = BABYLON.Color3.FromHexString(TOOLS['zone' + ['R', 'C', 'I'][z - 1]].color);
       m.alpha = 0.42; m.specularColor = new BABYLON.Color3(0, 0, 0);
-      m.emissiveColor = m.diffuseColor.scale(0.2);
+      m.emissiveColor = m.diffuseColor.scale(0.3);
       q.material = m;
       q.isPickable = false; q.alwaysSelectAsActiveMesh = true; q.doNotSyncBoundingInfo = true; q.freezeWorldMatrix();
       q.thinInstanceCount = 0;
@@ -1403,8 +1401,8 @@ const World = {
    * 昼夜循环
    * ============================================================ */
   _dayKeys: [
-    { e: -1.0, sky: '#101a33', sun: '#9fb4ff', sunI: 0.18, hemiI: 0.48, hemi: '#46516b', fog: 0.0020, win: 1 },
-    { e: -0.14, sky: '#1c2747', sun: '#a8b2ea', sunI: 0.30, hemiI: 0.54, hemi: '#505a7c', fog: 0.0018, win: 1 },
+    { e: -1.0, sky: '#0d1226', sun: '#8fa8ff', sunI: 0.10, hemiI: 0.34, hemi: '#39425e', fog: 0.0020, win: 1 },
+    { e: -0.14, sky: '#1a2340', sun: '#a0a8e0', sunI: 0.22, hemiI: 0.40, hemi: '#454c6e', fog: 0.0018, win: 1 },
     { e: 0.10, sky: '#e08a56', sun: '#ffb066', sunI: 0.62, hemiI: 0.42, hemi: '#8a7080', fog: 0.0015, win: 1 },
     { e: 0.55, sky: '#8ec7eb', sun: '#fff2d8', sunI: 1.12, hemiI: 0.55, hemi: '#bfd9e8', fog: 0.0011, win: 0 },
   ],
@@ -1437,11 +1435,6 @@ const World = {
     this.sun.intensity = (a.sunI + (b.sunI - a.sunI) * f) * wm.sun;
     this.hemi.diffuse = BABYLON.Color3.FromHexString(hemiC);
     this.hemi.intensity = (a.hemiI + (b.hemiI - a.hemiI) * f) * (1 - wm.gray * 0.3);
-    /* 夜间地面微光：否则整片地形会黑成一块，只剩建筑窗户可见 */
-    if (this.groundMat) {
-      const night = clamp((0.12 - e) / 1.0, 0, 1);
-      this.groundMat.emissiveColor.set(0.075 * night, 0.095 * night, 0.075 * night);
-    }
     /* 太阳方位：东升西落 */
     const ang = t01 * Math.PI * 2;
     const dx = Math.cos(ang), dy = Math.max(e, -0.25), dz = 0.42;
@@ -1460,9 +1453,9 @@ const World = {
   },
   _roadEmissive(on) {
     for (const k in this.meshes.roads) {
-      this.meshes.roads[k].material.emissiveColor = on ? new BABYLON.Color3(0.14, 0.16, 0.22) : new BABYLON.Color3(0, 0, 0);
+      this.meshes.roads[k].material.emissiveColor = on ? new BABYLON.Color3(0.09, 0.10, 0.15) : new BABYLON.Color3(0, 0, 0);
     }
-    if (this._waterMat) this._waterMat.emissiveColor = on ? BABYLON.Color3.FromHexString('#0f2f4d') : BABYLON.Color3.FromHexString('#1a4a78');
+    if (this._waterMat) this._waterMat.emissiveColor = on ? BABYLON.Color3.FromHexString('#123a5f') : BABYLON.Color3.FromHexString('#1a4a78');
   },
 };
 
