@@ -168,6 +168,7 @@ const UI = {
 
   startGame() {
     AudioSys.init();
+    AudioSys.startMusic();
     const name = (this.els.cityNameInput.value || '').trim() || '新城';
     this.els.cityName.textContent = name;
     this.els.modalStart.style.display = 'none';

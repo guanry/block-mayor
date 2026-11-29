@@ -5,6 +5,16 @@
  * ============================================================ */
 'use strict';
 
+/* 治愈系和弦进行：C → Am → F → G（每 8 秒一个，32 秒一轮） */
+const MUSIC_CHORDS = [
+  { root: 130.81, notes: [130.81, 196.00, 261.63, 329.63] },   // C
+  { root: 110.00, notes: [110.00, 164.81, 220.00, 261.63] },   // Am
+  { root: 87.31,  notes: [87.31, 130.81, 174.61, 220.00] },    // F
+  { root: 98.00,  notes: [98.00, 146.83, 196.00, 246.94] },    // G
+];
+/* 旋律用 C 大调五声音阶，怎么随机都不会难听 */
+const MUSIC_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+
 const AudioSys = {
   ctx: null, master: null, muted: false,
 
@@ -80,6 +90,124 @@ const AudioSys = {
       try { this._rainSrc.stop(); } catch (e) {}
       this._rainSrc = null; this._rainGain = null;
     }
+  },
+
+  /* ============================================================
+   * 治愈系环境配乐（程序化生成，无音频文件）
+   * 慢和弦垫 + 稀疏五声音阶铃音 + 长混响
+   * ============================================================ */
+  musicOn: false,
+  _musicTimer: null,
+  _nextChord: 0,
+  _nextNote: 0,
+  _chordIdx: 0,
+
+  _impulse(dur, decay) {
+    const sr = this.ctx.sampleRate, len = Math.max(1, Math.floor(sr * dur));
+    const buf = this.ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+    return buf;
+  },
+
+  startMusic() {
+    if (!this.ctx || this.musicOn) return;
+    this.musicOn = true;
+    if (!this.musicBus) {
+      const bus = this.ctx.createGain();
+      bus.gain.value = 0.22;
+      /* 柔化整体音色 */
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 2200; lp.Q.value = 0.4;
+      /* 干湿两路：干声贴耳，湿声拉空间 */
+      const dry = this.ctx.createGain(); dry.gain.value = 0.55;
+      const wet = this.ctx.createGain(); wet.gain.value = 0.5;
+      const conv = this.ctx.createConvolver();
+      conv.buffer = this._impulse(3.2, 2.6);
+      bus.connect(lp);
+      lp.connect(dry); dry.connect(this.master);
+      lp.connect(conv); conv.connect(wet); wet.connect(this.master);
+      this.musicBus = bus;
+    } else {
+      this.musicBus.gain.value = this.muted ? 0 : 0.22;
+    }
+    const now = this.ctx.currentTime;
+    this._nextChord = now + 0.2;
+    this._nextNote = now + 1.6;
+    this._chordIdx = 0;
+    this._musicTimer = setInterval(() => this._musicTick(), 400);
+    this._musicTick();
+  },
+
+  stopMusic() {
+    this.musicOn = false;
+    if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
+    if (this.musicBus) this.musicBus.gain.value = 0;
+  },
+
+  _musicTick() {
+    if (!this.ctx || !this.musicOn) return;
+    const now = this.ctx.currentTime;
+    /* 静音时跳过排程，避免静音期间堆积振荡器 */
+    if (this.muted) { this._nextChord = now + 0.6; this._nextNote = now + 1.4; return; }
+    while (this._nextChord < now + 2.5) {
+      this._scheduleChord(this._nextChord, MUSIC_CHORDS[this._chordIdx % MUSIC_CHORDS.length]);
+      this._chordIdx++;
+      this._nextChord += 8;
+    }
+    while (this._nextNote < now + 2.5) {
+      if (Math.random() < 0.78) this._scheduleNote(this._nextNote);
+      this._nextNote += 2.4 + Math.random() * 2.8;
+    }
+  },
+
+  /* 和弦垫：每个音双振荡器微失谐，慢起音慢收尾 */
+  _scheduleChord(t, ch) {
+    const dur = 8.6;
+    for (let i = 0; i < ch.notes.length; i++) {
+      const f = ch.notes[i];
+      for (const det of [-4, 4]) {
+        const o = this.ctx.createOscillator();
+        o.type = i === 0 ? 'sine' : 'triangle';
+        o.frequency.value = f * (1 + det / 1200);
+        const g = this.ctx.createGain();
+        const peak = 0.055 / (i + 1);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 2.9);
+        g.gain.setValueAtTime(peak, t + dur - 2.8);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(this.musicBus);
+        o.start(t); o.stop(t + dur + 0.15);
+      }
+    }
+    /* 低音根音 */
+    const b = this.ctx.createOscillator();
+    b.type = 'sine'; b.frequency.value = ch.root / 2;
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(0.0001, t);
+    bg.gain.exponentialRampToValueAtTime(0.045, t + 3.2);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    b.connect(bg); bg.connect(this.musicBus);
+    b.start(t); b.stop(t + dur + 0.15);
+  },
+
+  /* 铃音：长衰减，偶尔叠一个高八度泛音 */
+  _scheduleNote(t) {
+    const f = MUSIC_SCALE[Math.floor(Math.random() * MUSIC_SCALE.length)];
+    const mk = (freq, vol, dur) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = freq;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(this.musicBus);
+      o.start(t); o.stop(t + dur + 0.1);
+    };
+    mk(f, 0.04, 2.6);
+    if (Math.random() < 0.3) mk(f * 2, 0.014, 1.8);
   },
 
   play(name) {
