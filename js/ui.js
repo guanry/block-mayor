@@ -467,6 +467,11 @@ const UI = {
     const ctx = this.mmCtx, S = mm.width, n = MAP_W;
     const px = S / n;
     const M = PALETTE.minimap;
+    const bldColor = (b) => {
+      if (b.type === 'ruin') return M.ruin;
+      if (b.zone) return [M.R, M.C, M.I][b.zone - 1];
+      return M.bld;
+    };
     ctx.fillStyle = '#0b0f17';
     ctx.fillRect(0, 0, S, S);
     for (let y = 0; y < MAP_H; y++) {
@@ -475,10 +480,11 @@ const UI = {
         let c = t.terrain === T_WATER ? M.water : t.terrain === T_TREE ? M.tree : M.grass;
         if (t.road) c = (heat && (t.congestion || 0) > 0.25) ? M.burning : M.road;
         if (t.zone && !t.bld) c = M[['', 'R', 'C', 'I'][t.zone]];
-        if (t.bld) {
-          if (t.bld.type === 'ruin') c = M.ruin;
-          else if (t.bld.zone) c = [M.R, M.C, M.I][t.bld.zone - 1];
-          else c = M.bld;
+        if (t.bld) c = bldColor(t.bld);
+        /* 多格建筑附属格：跟随锚点建筑着色，保证整块地形状可见 */
+        if (!t.bld && t.hold && t.partOf !== undefined && t.partOf !== null) {
+          const at = city.tiles[t.partOf], ab = at && at.bld;
+          if (ab) c = bldColor(ab);
         }
         ctx.fillStyle = c;
         ctx.fillRect(x * px, y * px, px + 0.5, px + 0.5);

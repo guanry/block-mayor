@@ -26,6 +26,14 @@ const DAYS_PER_MONTH = 30;
 
 /* ---------- 工具定义（可建造项） ---------- */
 /* shape: 'road' 拖画 | 'zone' 涂色 | 'building' 单点 | 'bulldoze' 推平 */
+/* footprint(w,h,ax,ay)：以锚点为前缘，向图内（负 y）延伸的多格占地 */
+function footprint(w, h, ax, ay) {
+  const out = [];
+  for (let dy = -ay; dy < h - ay; dy++)
+    for (let dx = -ax; dx < w - ax; dx++) out.push([dx, dy]);
+  return out;
+}
+const FOOT_HALL = footprint(3, 3, 1, 2);
 const TOOLS = {
   inspect:   { id: 'inspect',   name: '浏览',   shape: 'inspect',  cost: 0,    desc: '查看城市：左键拖动平移，右键旋转，滚轮缩放', key: 'i' },
   road:      { id: 'road',      name: '道路',   shape: 'road',     cost: 12,   desc: '拖画铺设。城市血脉：连通建筑、输送水电、承载车流', key: '1' },
@@ -37,14 +45,14 @@ const TOOLS = {
   power_coal:{ id: 'power_coal',name: '火电厂', shape: 'building', cost: 1200, upkeep: 45, power: 2400, pollution: 7, desc: '供应 2400 电力，重污染，别建在上风口住宅旁', key: 'a' },
   power_wind:{ id: 'power_wind',name: '风电塔', shape: 'building', cost: 700,  upkeep: 15, power: 600,  desc: '清洁能源，供电 600，无污染', key: 's' },
   water_plant:{id: 'water_plant',name: '水厂',  shape: 'building', cost: 900,  upkeep: 28, water: 2400, desc: '供应 2400 供水', key: 'd' },
-  school:    { id: 'school',    name: '学校',   shape: 'building', cost: 700,  upkeep: 32, radius: 11, service: 'edu',    sname: '教育', desc: '覆盖半径内住宅获得教育加成', key: 'z' },
-  hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', sname: '医疗', desc: '覆盖半径内住宅获得医疗加成，抵御疫情', key: 'x' },
-  police:    { id: 'police',    name: '警察局', shape: 'building', cost: 550,  upkeep: 26, radius: 13, service: 'safety', sname: '治安', desc: '降低犯罪，提升安全', key: 'c' },
-  fire:      { id: 'fire',      name: '消防局', shape: 'building', cost: 600,  upkeep: 26, radius: 13, service: 'firecover', sname: '消防', desc: '扑灭火灾、阻止蔓延。没它火会烧连营', key: 'v' },
+  school:    { id: 'school',    name: '学校',   shape: 'building', cost: 700,  upkeep: 32, radius: 11, service: 'edu',    sname: '教育', footprint: footprint(3, 3, 1, 2), desc: '3×3 校园。覆盖半径内住宅获得教育加成', key: 'z' },
+  hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', sname: '医疗', footprint: footprint(4, 4, 1, 3), desc: '4×4 社区医院。覆盖半径内住宅获得医疗加成，抵御疫情', key: 'x' },
+  police:    { id: 'police',    name: '警察局', shape: 'building', cost: 550,  upkeep: 26, radius: 13, service: 'safety', sname: '治安', footprint: footprint(2, 2, 1, 1), desc: '2×2 警局。降低犯罪，提升安全', key: 'c' },
+  fire:      { id: 'fire',      name: '消防局', shape: 'building', cost: 600,  upkeep: 26, radius: 13, service: 'firecover', sname: '消防', footprint: footprint(2, 2, 1, 1), desc: '2×2 消防局。扑灭火灾、阻止蔓延。没它火会烧连营', key: 'v' },
   park:      { id: 'park',      name: '公园',   shape: 'building', cost: 220,  upkeep: 6,  radius: 7,  service: 'leisure', sname: '休闲', desc: '提升周边休闲度与地价', key: 'b' },
-  plaza:     { id: 'plaza',     name: '中央广场', shape: 'building', cost: 900,  upkeep: 14, radius: 12, service: 'leisure', sname: '休闲', levelReq: 3, desc: '喷泉大广场，强力休闲+地价光环（Lv3 解锁）', key: 'g' },
+  plaza:     { id: 'plaza',     name: '中央广场', shape: 'building', cost: 900,  upkeep: 14, radius: 12, service: 'leisure', sname: '休闲', levelReq: 3, footprint: footprint(3, 3, 1, 2), desc: '3×3 喷泉广场，强力休闲+地价光环（Lv3 解锁）', key: 'g' },
   solar:     { id: 'solar',     name: '太阳能', shape: 'building', cost: 1600, upkeep: 22, power: 1800, levelReq: 4, desc: '清洁发电 1800，无污染不会故障（Lv4 解锁）', key: 'n' },
-  landmark:  { id: 'landmark',  name: '观光塔', shape: 'building', cost: 2600, upkeep: 45, radius: 18, service: 'leisure', sname: '休闲', levelReq: 5, desc: '城市地标：超大休闲覆盖，全体市民骄傲（Lv5 解锁）', key: 'm' },
+  landmark:  { id: 'landmark',  name: '观光塔', shape: 'building', cost: 2600, upkeep: 45, radius: 18, service: 'leisure', sname: '休闲', levelReq: 5, footprint: footprint(2, 2, 1, 1), desc: '2×2 城市地标：超大休闲覆盖，全体市民骄傲（Lv5 解锁）', key: 'm' },
   airport:   { id: 'airport',   name: '国际机场', shape: 'building', cost: 8000, upkeep: 150, jobs: 80, power: 150, water: 100, footprint: [[0, 0], [1, 0], [2, 0], [3, 0]], levelReq: 6, desc: '占 4 格的航空枢纽：80 航空岗位 + 每月旅游收入 ¥260，航班起降（Lv6 解锁）。锚点在左，跑道向右延伸', key: 'j' },
   spaceport: { id: 'spaceport', name: '穿梭站', shape: 'building', cost: 15000, upkeep: 260, jobs: 45, power: 220, water: 130, levelReq: 7, desc: '宇宙穿梭站：45 岗位 + 每月星际旅游收入 ¥520，定期火箭发射（Lv7 解锁）', key: 'k' },
 };

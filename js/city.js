@@ -116,16 +116,31 @@ class City {
       const t = this.tiles[this.idx(x, y)];
       if (t.terrain === T_GRASS && fbm(x * 0.18, y * 0.18, S ^ 333) > 0.72 && this.rng() < 0.55) t.terrain = T_TREE;
     }
-    /* 市政厅：中心找一块非水草地 */
+    /* 市政厅：中心找一块够放 3×3 台基的非水草地（门前一行留给初始道路） */
     let hx = MAP_W >> 1, hy = MAP_H >> 1;
-    outer: for (let r = 0; r < 16; r++) {
+    outer: for (let r = 0; r < 24; r++) {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (this.tile(hx + dx, hy + dy)?.terrain === T_GRASS) { hx += dx; hy += dy; break outer; }
+        const cx = (MAP_W >> 1) + dx, cy = (MAP_H >> 1) + dy;
+        let ok = true;
+        for (const [fx, fy] of FOOT_HALL) {
+          const t = this.tile(cx + fx, cy + fy);
+          if (!t || t.terrain === T_WATER) { ok = false; break; }
+        }
+        if (ok) { hx = cx; hy = cy; break outer; }
       }
     }
     this.hall = { x: hx, y: hy };
     const hb = this.makeBld('hall', 0, 0);
-    this.tile(hx, hy).bld = hb;
+    hb.foot = FOOT_HALL;
+    const anchor = this.tile(hx, hy);
+    anchor.bld = hb;
+    for (const [fx, fy] of FOOT_HALL) {
+      const ft = this.tile(hx + fx, hy + fy);
+      if (!ft) continue;
+      if (ft.terrain === T_TREE) ft.terrain = T_GRASS;
+      ft.partOf = anchor.i;
+      if (fx || fy) ft.hold = true;
+    }
     /* 起始道路：从市政厅门前经过（市政厅占路北侧一格）。
        遇水直接架桥——否则初始路会被河/湖截成几段，新手开局永远有一半城区断水断电 */
     for (let dx = -6; dx <= 6; dx++) {
@@ -168,7 +183,12 @@ class City {
     }
     if (toolId === 'bulldoze') {
       if (t.bld && t.bld.type === 'hall') return { ok: false, reason: '市政厅不可拆除' };
-      if (t.hold) return { ok: true };
+      /* 多格附属格：推平任意一格会整体拆除，需同样校验锚点是不是市政厅 */
+      if (t.hold) {
+        const at = this.tiles[t.partOf], ab = at && at.bld;
+        if (ab && ab.type === 'hall') return { ok: false, reason: '市政厅不可拆除' };
+        return { ok: true };
+      }
       if (t.bld || t.road || t.zone || t.terrain === T_TREE) return { ok: true };
       return { ok: false, reason: '空地无需推平' };
     }
@@ -190,8 +210,8 @@ class City {
       for (const [fx, fy] of T.footprint) {
         const ft = this.tile(x + fx, y + fy);
         if (!ft) return { ok: false, reason: '超出城市边界' };
-        if (ft.terrain === T_WATER) return { ok: false, reason: '跑道范围内有水面' };
-        if (ft.road || ft.bld || ft.hold || ft.zone !== Z_NONE) return { ok: false, reason: '跑道范围内被占用' };
+        if (ft.terrain === T_WATER) return { ok: false, reason: '占地范围内有水面' };
+        if (ft.road || ft.bld || ft.hold || ft.zone !== Z_NONE) return { ok: false, reason: '占地范围内被占用（道路/建筑/分区）' };
       }
     }
     return { ok: true };
@@ -894,7 +914,10 @@ class City {
       bits.push(`地价 ${Math.round(this.landValue[t.i])} · 污染 ${(this.pollution[t.i] * 100 | 0)}%`);
       return bits.join('\n');
     }
-    if (t.hold) { bits.push('国际机场设施'); bits.push('推平任意机场格可整体拆除'); return bits.join('\n'); }
+    if (t.hold && t.partOf !== undefined && t.partOf !== null) {
+      const at = this.tiles[t.partOf], ab = at && at.bld;
+      if (ab) return `(${x},${y})\n${this.bldName(ab)} 占地 · 推平任意一格可整体拆除`;
+    }
     if (t.road) {
       bits.push(t.bridge ? '桥梁' : '道路');
       bits.push(`水电${t.rpower ? '✓' : '✗'}${t.rwater ? '✓' : '✗'} · 拥堵 ${(t.congestion * 100 | 0)}%`);

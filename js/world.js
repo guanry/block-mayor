@@ -940,9 +940,172 @@ const World = {
         { y: 0.14, w: 0.5, h: 0.06, d: 0.08, c: '#4a453f', x: 0.1, z: -0.1, ry: 0.7 },  // 烧焦横梁
       ];
     },
+
+    /* ========== 多格建筑原型（坐标以占地中心为原点） ========== */
+    hall3x3(l) {
+      const p = World.bigBuilding(3, 3, {
+        wall: '#a85444', wall2: '#9c4b3e', trim: '#d8d0bc', plaza: '#cfc8b4',
+        glass: '#a8d4e4', gable: true, roof: '#c4703f', roof2: '#a85a32',
+      });
+      p.push({ y: 0.82, w: 0.36, h: 0.28, d: 0.1, c: '#a8d4e4', glass: true, z: 1.44 });   // 中央凸窗
+      p.push({ y: 0.65, w: 0.54, h: 0.04, d: 0.1, c: '#d8d0bc', z: 1.45 });
+      p.push({ y: 0.71, w: 0.54, h: 0.08, d: 0.03, c: '#e8e4d8', z: 1.485 });             // 石栏杆
+      p.push({ y: 0.24, w: 0.3, h: 0.1, d: 0.12, c: '#c9a56a', x: 0.8, z: 0.6 });          // 办事桌
+      p.push({ y: 0.28, w: 0.06, h: 0.2, d: 0.06, c: '#3f5f8f', x: 0.8, z: 0.42 });
+      p.push({ y: 0.34, w: 0.24, h: 0.2, d: 0.02, c: '#7fae6a', x: 0.3, z: -1.32 });      // 地图墙
+      p.push({ y: 1.48, w: 0.12, h: 0.32, d: 0.12, c: '#b8b0a4', x: -0.6, z: -0.5 });
+      p.push({ y: 1.56, w: 0.12, h: 0.32, d: 0.12, c: '#b8b0a4', x: 0.6, z: -0.5 });
+      p.push({ y: 0.75, w: 0.03, h: 0.8, d: 0.03, c: '#c8cdd4', x: -1.42, z: 1.42 });     // 旗杆
+      p.push({ y: 1.04, w: 0.18, h: 0.14, d: 0.02, c: '#d94f4f', x: -1.32, z: 1.42 });
+      p.push({ y: 1.04, w: 0.06, h: 0.06, d: 0.03, c: '#f2f2ee', x: -1.32, z: 1.43 });
+      if (l >= 4) p.push({ y: 1.88, w: 0.08, h: 0.12, d: 0.08, c: '#d9b84f', neon: true });
+      return p;
+    },
+    school3x3() {
+      const p = World.bigBuilding(3, 3, {
+        wall: '#f0e0c0', wall2: '#e4d2b0', trim: '#d8d0bc', plaza: '#cfc8b4',
+        glass: '#a8d4e4', gable: true, roof: '#c95f4a', roof2: '#a8433a',
+      });
+      p.push({ y: 0.26, w: 0.26, h: 0.08, d: 0.14, c: '#c9a56a', x: -0.5, z: 0.7 });      // 课桌
+      p.push({ y: 0.26, w: 0.26, h: 0.08, d: 0.14, c: '#c9a56a', x: 0.5, z: 0.7 });
+      p.push({ y: 0.28, w: 0.06, h: 0.2, d: 0.06, c: '#5f7fd9', x: -0.5, z: 0.5 });
+      p.push({ y: 0.32, w: 0.44, h: 0.22, d: 0.03, c: '#8f6a4a', x: -0.95, z: 1.45 });    // 布告栏
+      p.push({ y: 0.75, w: 0.03, h: 0.9, d: 0.03, c: '#e8e4d8', x: 1.15, z: -0.4 });      // 屋顶旗杆
+      p.push({ y: 1.1, w: 0.18, h: 0.12, d: 0.02, c: '#d94f4f', x: 1.25, z: -0.4 });
+      p.push({ y: 1.75, w: 0.12, h: 0.28, d: 0.12, c: '#b8b0a4', x: -0.6, z: -0.5 });     // 烟囱
+      return p;
+    },
+    hospital4x4() {
+      const p = World.bigBuilding(4, 4, {
+        wall: '#a85444', wall2: '#9c4b3e', trim: '#d8d0bc', plaza: '#cfc8b4',
+        glass: '#a8d4e4', roof: '#d8d8d2',
+      });
+      p.push({ y: 0.26, w: 0.5, h: 0.1, d: 0.14, c: '#e8eaee', x: -0.5, z: 0.9 });        // 病床
+      p.push({ y: 0.26, w: 0.5, h: 0.1, d: 0.14, c: '#e8eaee', x: 0.6, z: 0.9 });
+      p.push({ y: 0.3, w: 0.16, h: 0.06, d: 0.12, c: '#cfe0ea', x: -0.5, z: 0.8 });
+      p.push({ y: 0.3, w: 0.16, h: 0.06, d: 0.12, c: '#cfe0ea', x: 0.6, z: 0.8 });
+      p.push({ y: 0.34, w: 0.6, h: 0.04, d: 0.1, c: '#c9a56a', x: -0.8, z: -0.5 });       // 接待台
+      p.push({ y: 1.22, w: 0.4, h: 0.1, d: 0.4, c: '#4a4a4a' });                            // 屋顶十字
+      p.push({ y: 1.34, w: 0.14, h: 0.32, d: 0.1, c: '#4a4a4a' });
+      p.push({ y: 1.34, w: 0.38, h: 0.14, d: 0.1, c: '#4a4a4a' });
+      p.push({ y: 1.36, w: 0.1, h: 0.28, d: 0.12, c: '#f2f2ee' });
+      p.push({ y: 1.36, w: 0.34, h: 0.1, d: 0.12, c: '#f2f2ee' });
+      p.push({ y: 1.16, w: 0.2, h: 0.12, d: 0.2, c: '#8a8f96', x: 1.4, z: -1.2 });         // 屋顶设备
+      return p;
+    },
+    police2x2() {
+      const p = World.bigBuilding(2, 2, {
+        wall: '#7f9ac4', wall2: '#6d87b0', trim: '#d8d0bc', plaza: '#b8bcc4',
+        glass: '#a8d4e4', roof: '#3f5f8f', door: '#3f5f8f',
+      });
+      p.push({ y: 1.2, w: 0.14, h: 0.1, d: 0.14, c: '#4f8fff', neon: true });              // 警灯
+      p.push({ y: 0.16, w: 0.3, h: 0.14, d: 0.16, c: '#f2f2ee', x: 0.62, z: 0.72 });       // 警车
+      p.push({ y: 0.16, w: 0.31, h: 0.05, d: 0.17, c: '#2f5fa8', x: 0.62, z: 0.72 });
+      p.push({ y: 0.24, w: 0.07, h: 0.04, d: 0.1, c: '#4f8fff', neon: true, x: 0.62, z: 0.72 });
+      return p;
+    },
+    fire2x2() {
+      const p = World.bigBuilding(2, 2, {
+        wall: '#c45448', wall2: '#a8443a', trim: '#d8d0bc', plaza: '#b8b0a4',
+        glass: '#a8d4e4', roof: '#8f3f38', door: '#8f3f38',
+      });
+      p.push({ y: 1.42, w: 0.2, h: 0.3, d: 0.2, c: '#c45448', x: 0.5 });                    // 瞭望塔
+      p.push({ y: 1.6, w: 0.1, h: 0.06, d: 0.1, c: '#ff4f4f', neon: true, x: 0.5 });
+      p.push({ y: 0.16, w: 0.34, h: 0.16, d: 0.16, c: '#d94f3f', x: -0.58, z: 0.72 });      // 消防车
+      p.push({ y: 0.26, w: 0.42, h: 0.03, d: 0.08, c: '#e8e8e8', x: -0.6, z: 0.72 });
+      return p;
+    },
+    plaza3x3() {
+      return [
+        { y: 0.04, w: 2.96, h: 0.08, d: 2.96, c: '#cfc8b4' },
+        { y: 0.09, w: 2.6, h: 0.03, d: 0.16, c: '#b0aca4' },
+        { y: 0.09, w: 0.16, h: 0.03, d: 2.6, c: '#b0aca4' },
+        { y: 0.18, w: 0.9, h: 0.2, d: 0.9, c: '#a8b0ba' },
+        { y: 0.31, w: 0.5, h: 0.1, d: 0.5, c: '#4f9fdf' },
+        { y: 0.13, w: 0.24, h: 0.06, d: 0.24, c: '#ff8fb0', x: -1.15, z: -1.15 },
+        { y: 0.13, w: 0.24, h: 0.06, d: 0.24, c: '#ffe14f', x: 1.15, z: -1.15 },
+        { y: 0.13, w: 0.24, h: 0.06, d: 0.24, c: '#4fff8f', x: -1.15, z: 1.15 },
+        { y: 0.13, w: 0.24, h: 0.06, d: 0.24, c: '#ff9a30', x: 1.15, z: 1.15 },
+        { y: 0.16, w: 0.34, h: 0.05, d: 0.1, c: '#a87a50', x: -0.6, z: 1.0 },
+        { y: 0.16, w: 0.34, h: 0.05, d: 0.1, c: '#a87a50', x: 0.6, z: 1.0 },
+        { y: 0.28, w: 0.1, h: 0.36, d: 0.1, c: '#7a5c3a', x: 1.0, z: -1.0 },
+        { y: 0.52, w: 0.34, h: 0.3, d: 0.34, c: '#4f9f4a', x: 1.0, z: -1.0 },
+      ];
+    },
+    landmark2x2() {
+      return [
+        { y: 0.04, w: 1.94, h: 0.08, d: 1.94, c: '#cfc8b4' },
+        { y: 0.16, w: 1.2, h: 0.2, d: 1.2, c: '#b0bec9' },
+        { y: 0.62, w: 0.9, h: 0.74, d: 0.9, c: '#d8e2ea' },
+        { y: 1.3, w: 0.7, h: 0.5, d: 0.7, c: '#c4d2de' },
+        { y: 1.72, w: 0.5, h: 0.34, d: 0.5, c: '#b0bec9' },
+        { y: 1.94, w: 0.8, h: 0.14, d: 0.8, c: '#8fb6cf' },
+        { y: 1.94, w: 0.82, h: 0.06, d: 0.82, c: '#8fb6cf', win: true },
+        { y: 2.22, w: 0.14, h: 0.44, d: 0.14, c: '#c8cdd4' },
+        { y: 2.46, w: 0.08, h: 0.08, d: 0.08, c: '#ff4f4f', neon: true },
+        { y: 0.4, w: 0.04, h: 0.6, d: 0.04, c: '#c8cdd4', x: -0.72, z: 0.72 },
+        { y: 0.62, w: 0.16, h: 0.1, d: 0.02, c: '#d94f4f', x: -0.64, z: 0.72 },
+      ];
+    },
   },
 
   /* ---------- 方块 → 实例缓冲 ---------- */
+
+  /* 多格公共建筑主体：w/d 为占地格数，坐标以占地中心为原点。
+     墙体拆薄板围出空腔，正面玻璃办事厅 + 二层石框窗 + 坡顶/平顶。 */
+  bigBuilding(w, d, cfg) {
+    const hw = w / 2, hd = d / 2, bx = hw - 0.08, bz = hd - 0.08;
+    const wall = cfg.wall, wall2 = cfg.wall2 || wall, trim = cfg.trim || '#d8d0bc';
+    const parts = [
+      { y: 0.04, w: w - 0.04, h: 0.08, d: d - 0.04, c: cfg.plaza || '#cfc8b4' },
+      { y: 0.09, w: w - 0.2, h: 0.04, d: d - 0.2, c: trim },
+      { y: 0.34, w: w - 0.2, h: 0.5, d: 0.08, c: wall, z: -bz },
+      { y: 0.34, w: 0.08, h: 0.5, d: d - 0.2, c: wall, x: -bx },
+      { y: 0.34, w: 0.08, h: 0.5, d: d - 0.2, c: wall, x: bx },
+      { y: 0.6, w: w - 0.16, h: 0.04, d: d - 0.16, c: trim },
+      { y: 0.82, w: w - 0.2, h: 0.4, d: 0.08, c: wall2, z: -bz },
+      { y: 0.82, w: 0.08, h: 0.4, d: d - 0.2, c: wall2, x: -bx },
+      { y: 0.82, w: 0.08, h: 0.4, d: d - 0.2, c: wall2, x: bx },
+    ];
+    const gw = cfg.glassWidth || Math.min(1.8, w * 0.44);
+    const fw = (w - 0.2 - gw) / 2;
+    parts.push({ y: 0.34, w: gw, h: 0.46, d: 0.05, c: cfg.glass || '#a8d4e4', glass: true, z: bz });
+    if (fw > 0.06) {
+      parts.push({ y: 0.34, w: fw, h: 0.5, d: 0.08, c: wall, x: -(gw / 2 + fw / 2), z: bz });
+      parts.push({ y: 0.34, w: fw, h: 0.5, d: 0.08, c: wall, x: gw / 2 + fw / 2, z: bz });
+    }
+    for (let i = -2; i <= 2; i++) {
+      parts.push({ y: 0.34, w: 0.05, h: 0.48, d: 0.07, c: trim, x: i * gw / 5, z: bz });
+    }
+    parts.push({ y: 0.82, w: w - 0.2, h: 0.4, d: 0.08, c: wall2, z: bz });
+    const nwin = Math.max(2, Math.round(w / 0.85)), span = w - 0.7;
+    for (let i = 0; i < nwin; i++) {
+      const x = -span / 2 + (nwin === 1 ? 0 : span * i / (nwin - 1));
+      parts.push({ y: 0.83, w: 0.26, h: 0.24, d: 0.04, c: '#8fb6cf', win: true, x, z: bz + 0.045 });
+      parts.push({ y: 0.69, w: 0.32, h: 0.03, d: 0.05, c: trim, x, z: bz + 0.05 });
+      parts.push({ y: 0.97, w: 0.32, h: 0.03, d: 0.05, c: trim, x, z: bz + 0.05 });
+    }
+    parts.push({ y: 1.0, w: w + 0.02, h: 0.06, d: d + 0.02, c: trim });
+    if (cfg.gable) {
+      const rows = Math.max(4, Math.round(w / 0.35));
+      for (let i = 0; i < rows; i++) {
+        parts.push({
+          y: 1.07 + i * 0.09, w: (w + 0.02) * (1 - i / rows), h: 0.09, d: d - 0.04,
+          c: i % 2 ? (cfg.roof2 || '#a85a32') : (cfg.roof || '#c4703f'),
+        });
+      }
+    } else {
+      parts.push({ y: 1.05, w: w - 0.1, h: 0.05, d: d - 0.1, c: cfg.roof || '#6f7f8f' });
+      parts.push({ y: 1.1, w: w, h: 0.1, d: 0.08, c: wall2, z: -hd + 0.04 });
+      parts.push({ y: 1.1, w: w, h: 0.1, d: 0.08, c: wall2, z: hd - 0.04 });
+      parts.push({ y: 1.1, w: 0.08, h: 0.1, d: d, c: wall2, x: -hw + 0.04 });
+      parts.push({ y: 1.1, w: 0.08, h: 0.1, d: d, c: wall2, x: hw - 0.04 });
+    }
+    parts.push({ y: 0.3, w: 0.36, h: 0.44, d: 0.06, c: cfg.door || '#6d4a2f', z: bz + 0.01 });
+    parts.push({ y: 0.1, w: 0.6, h: 0.06, d: 0.14, c: trim, z: hd - 0.07 });
+    return parts;
+  },
+
   _pushBox(mats, cols, x, y, z, w, h, d, ry, color) {
     const c = Math.cos(ry || 0), s = Math.sin(ry || 0);
     mats.push(
@@ -1051,6 +1214,18 @@ const World = {
       if (t.zone && !t.bld) { tint[t.zone].push([wx, wz]); continue; }
       const b = t.bld;
       if (!b) continue;
+      /* 多格建筑：以占地包围盒中心为渲染原点，锚点只负责逻辑归属 */
+      let ox = wx, oz = wz, fpW = 1, fpH = 1;
+      if (b.foot && b.foot.length > 1) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const [fx, fy] of b.foot) {
+          if (fx < minX) minX = fx; if (fx > maxX) maxX = fx;
+          if (fy < minY) minY = fy; if (fy > maxY) maxY = fy;
+        }
+        fpW = maxX - minX + 1; fpH = maxY - minY + 1;
+        ox = this.g2w(t.x + (minX + maxX) / 2);
+        oz = this.g2wz(t.y + (minY + maxY) / 2);
+      }
       const burning = b.onFire, dead = b.abandoned || b.type === 'ruin';
       /* GLB 模型分支：就绪则实例化（废墟/燃烧仍走程序化以保留特效） */
       const mkey = (!burning && !dead) ? this._modelKey(b) : null;
@@ -1059,10 +1234,10 @@ const World = {
         glbDesired.set(t.i, { key: mkey, x: t.x, y: t.y, ry: yawG });
         continue;
       }
-      /* 门窗（本地 +z 面）优先朝邻接道路：分区楼房 + 医院门脸；
-         四向无路时分区按 variant 随机，医院默认朝南 */
+      /* 门窗（本地 +z 面）优先朝邻接道路：分区楼房 + 所有多格公共设施门脸；
+         四向无路时分区按 variant 随机，其余默认朝南。机场跑道保持固定朝向 */
       let yaw = 0;
-      if ((b.zone && b.level > 0) || b.type === 'hospital') {
+      if ((b.zone && b.level > 0) || (b.foot && b.foot.length > 1 && b.type !== 'airport')) {
         const rN = !!city.tile(t.x, t.y - 1)?.road, rS = !!city.tile(t.x, t.y + 1)?.road;
         const rW = !!city.tile(t.x - 1, t.y)?.road, rE = !!city.tile(t.x + 1, t.y)?.road;
         yaw = rS ? 0 : rE ? Math.PI * 1.5 : rN ? Math.PI : rW ? Math.PI / 2
@@ -1073,7 +1248,7 @@ const World = {
       /* 市政厅坐在浅石台上（lift 0.16，路面顶 0.10）：
          底座从草地填起，台阶收进格内不压路 */
       const lift = (b.type === 'hall') ? 0.16 : 0;   // 市政厅浅台基（路面顶 0.10）
-      if (lift > 0) this._pushBox(solidM, solidC, wx, lift / 2, wz, 0.98, lift, 0.98, 0, '#b8b2a0');
+      if (lift > 0) this._pushBox(solidM, solidC, ox, lift / 2, oz, fpW - 0.02, lift, fpH - 0.02, 0, '#b8b2a0');
       for (const p of parts) {
         let col = p.c;
         if (dead && !burning) col = _dim(col, 0.5);
@@ -1086,23 +1261,23 @@ const World = {
           pry += yaw;
         }
         const tgt = p.glass ? [glassM, glassC] : p.neon ? [neonM, neonC] : (p.win && !dead) ? [winM, winC] : [solidM, solidC];
-        this._pushBox(tgt[0], tgt[1], wx + px, p.y + lift, wz + pz, p.w, p.h, p.d, pry, col);
+        this._pushBox(tgt[0], tgt[1], ox + px, p.y + lift, oz + pz, p.w, p.h, p.d, pry, col);
       }
-      /* 医院中文招牌：跟随建筑朝向，贴在檐口/一层玻璃/右侧墙 */
-      if (b.type === 'hospital' && !dead) {
+      /* 中文招牌：位置随占地尺寸缩放，跟随建筑朝向 */
+      if ((b.type === 'hospital' || b.type === 'hall') && !dead) {
+        const hw = fpW / 2, hd = fpH / 2;
         const sign = (key, lx, ly, lz, w, h, extra) => {
           const px = lx * cs - lz * sn, pz = lx * sn + lz * cs;
-          this._pushBox(signs[key], null, wx + px, ly, wz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
+          this._pushBox(signs[key], null, ox + px, ly + lift, oz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
         };
-        sign('hospName', 0, 0.93, 0.426, 0.5, 0.14);       // 医院（檐口红带）
-        sign('hospER', -0.18, 0.59, 0.426, 0.3, 0.085);    // 急诊 入口
-        sign('hospPharm', 0.24, 0.59, 0.426, 0.3, 0.085);  // 药房 窗口内
-        sign('hospSide', 0.437, 0.75, 0, 0.16, 0.42, Math.PI / 2);  // 健康社区（侧墙竖排）
-      }
-      /* 市政厅牌匾：两楼层间石带 */
-      if (b.type === 'hall' && !dead) {
-        const px = -0.43 * sn, pz = 0.43 * cs;
-        this._pushBox(signs.hallName, null, wx + px, 0.55 + lift, wz + pz, 0.34, 0.11, 0.05, yaw, '#ffffff');
+        if (b.type === 'hospital') {
+          sign('hospName', 0, 0.6, hd - 0.02, Math.min(1.4, fpW * 0.4), 0.16);   // 医院（楼层间石带）
+          sign('hospER', -hw * 0.46, 0.57, hd - 0.02, Math.min(0.9, fpW * 0.22), 0.12);
+          sign('hospPharm', hw * 0.46, 0.57, hd - 0.02, Math.min(0.9, fpW * 0.22), 0.12);
+          sign('hospSide', hw - 0.02, 0.82, 0, Math.min(0.24, fpH * 0.16), Math.min(0.6, fpH * 0.4), Math.PI / 2);
+        } else {
+          sign('hallName', 0, 0.6, hd - 0.02, Math.min(0.9, fpW * 0.3), 0.14);
+        }
       }
     }
 
@@ -1199,10 +1374,20 @@ const World = {
       key = base;
     }
     else key = b.type;
+    /* 多格建筑：按占地宽高选专用原型（如 school3x3 / hospital4x4） */
+    if (b.foot && b.foot.length > 1) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [fx, fy] of b.foot) {
+        if (fx < minX) minX = fx; if (fx > maxX) maxX = fx;
+        if (fy < minY) minY = fy; if (fy > maxY) maxY = fy;
+      }
+      const vk = key + (maxX - minX + 1) + 'x' + (maxY - minY + 1);
+      if (this.protos[vk]) key = vk;
+    }
     const fn = this.protos[key];
     if (!fn) return [];
     /* 市政厅跟随城市等级扩建 */
-    const lv = key === 'hall' ? Math.min(5, this._city.level) : level;
+    const lv = key.startsWith('hall') ? Math.min(5, this._city.level) : level;
     const parts = fn.call(this.protos, lv, b.variant, t);
 
     /* —— 附属细节（不参与原型定义的随机小物件） —— */
