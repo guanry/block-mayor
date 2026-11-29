@@ -9,10 +9,6 @@
    原型部件与中文招牌统一按此缩放，保证建筑与牌匾同步长高 */
 const HOSP_H = 1.42;
 
-/* 路肩宽度倍率：路面纹理 1.0 不变，下面垫一圈纯色路肩放大视觉路宽。
-   路宽 2.0 → 路宽:房屋面宽 ≈ 2.2~3.3 : 1（用户要求的宽路微缩沙盘风） */
-const ROAD_SHOULDER = 2.0;
-
 const World = {
   engine: null, scene: null, camera: null, canvas: null,
   sun: null, hemi: null,
@@ -266,18 +262,6 @@ const World = {
       r.thinInstanceCount = 0;
       this.meshes.roads[k] = r;
     }
-    /* 路肩/路基：比路面宽一圈的纯色底垫，卡通微缩沙盘风。
-       路面纹理仍是 1.0（弯道/丁字连接不受影响），视觉路宽由路肩放大。
-       路宽 : 房屋面宽 ≈ 1.2~2 : 1 —— 调 ROAD_SHOULDER 一个数即可。 */
-    const rsMesh = BABYLON.MeshBuilder.CreateBox('roadShoulder', { width: 1, height: 1, depth: 1 }, scene);
-    const rsMat = new BABYLON.StandardMaterial('roadShoulderMat', scene);
-    rsMat.diffuseColor = BABYLON.Color3.FromHexString('#9a948c');
-    rsMat.specularColor = new BABYLON.Color3(0, 0, 0);
-    rsMesh.material = rsMat;
-    rsMesh.isPickable = false; rsMesh.alwaysSelectAsActiveMesh = true; rsMesh.doNotSyncBoundingInfo = true; rsMesh.freezeWorldMatrix();
-    rsMesh.thinInstanceCount = 0;
-    this.meshes.roadShoulder = rsMesh;
-
     this.syncCity();
     return this;
   },
@@ -365,38 +349,11 @@ const World = {
       g.fillStyle = '#98948c'; g.fillRect(3, 0, 1, 16); g.fillRect(12, 0, 1, 16); g.fillRect(0, 3, 16, 1); g.fillRect(0, 12, 16, 1);
     }
   },
-  _texRoadStraight(up) {
-    return this._canvasTex((g) => {
-      this._roadBase(g, up);
-      g.fillStyle = '#f4f4e8';
-      for (let y = 1; y < 16; y += 6) g.fillRect(7, y, 2, 3);
-    });
-  },
-  _texRoadCurve(up) {
-    return this._canvasTex((g) => {
-      this._roadBase(g, up);
-      g.fillStyle = '#f4f4e8';
-      /* 北缘中点 → 东缘中点 四分之一弧 */
-      const pts = [[7, 0], [7, 2], [8, 4], [10, 5], [12, 6], [14, 7]];
-      for (const [x, y] of pts) g.fillRect(x, y, 2, 2);
-    });
-  },
-  _texRoadT(up) {
-    return this._canvasTex((g) => {
-      this._roadBase(g, up);
-      g.fillStyle = '#f4f4e8';
-      for (let y = 1; y < 8; y += 6) g.fillRect(7, y, 2, 3);   // 北向中线
-      g.fillRect(0, 7, 16, 2);                                 // 横向中线
-    });
-  },
-  _texRoadCross(up) {
-    return this._canvasTex((g) => {
-      this._roadBase(g, up);
-      g.fillStyle = '#f4f4e8';
-      for (let y = 1; y < 16; y += 6) g.fillRect(7, y, 2, 3);
-      g.fillRect(0, 7, 16, 2);
-    });
-  },
+  /* 路面纯深灰：无白色车道线（用户反馈旧纹路乱），仅底色+噪点+暗色路缘 */
+  _texRoadStraight(up) { return this._canvasTex((g) => { this._roadBase(g, up); }); },
+  _texRoadCurve(up)    { return this._canvasTex((g) => { this._roadBase(g, up); }); },
+  _texRoadT(up)        { return this._canvasTex((g) => { this._roadBase(g, up); }); },
+  _texRoadCross(up)    { return this._canvasTex((g) => { this._roadBase(g, up); }); },
   _texBridge() {
     return this._canvasTex((g) => {
       g.fillStyle = '#9a6b45'; g.fillRect(0, 0, 16, 16);
@@ -1426,22 +1383,15 @@ const World = {
       }
     }
 
-    const shoulderM = [], shoulderC = [];
     for (const k in roadBufs) {
       const mats = [], cols = [];
       const heat = this._heatView;
       for (const [wx, wz, ry, yy, cg] of roadBufs[k]) {
         const c = heat ? _mixHex('#e8e8e8', '#ff3524', clamp((cg || 0) * 1.15, 0, 1)) : '#ffffff';
         this._pushBox(mats, cols, wx, yy, wz, 1, 1, 1, ry || 0, c);
-        /* 路肩：只在普通道路垫（桥面用独立 deck 不垫），顶面略低于路面避免覆盖纹理 */
-        if (k !== 'deck') {
-          const sy = 0.045, sh = 0.09;
-          this._pushBox(shoulderM, shoulderC, wx, sy, wz, ROAD_SHOULDER, sh, ROAD_SHOULDER, 0, '#ffffff');
-        }
       }
       this._setInstances(this.meshes.roads[k], mats, cols, true);
     }
-    this._setInstances(this.meshes.roadShoulder, shoulderM, shoulderC, true);
     for (const z of [1, 2, 3]) {
       const mats = [];
       for (const [wx, wz] of tint[z]) mats.push(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, wx, 0.02, wz, 1);

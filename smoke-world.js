@@ -109,7 +109,7 @@ const result = C(`(() => {
   const signKeys = ['hospName','hospER','hospPharm','hospSide','hallName','schoolName'];
   const signs = signKeys.map(k => World.meshes[k].thinInstanceCount);
   if (signs.some(n => n < 1)) throw new Error('招牌实例缺失: ' + signKeys.join('/') + ' = ' + signs.join('/'));
-  if (!World.meshes.roadShoulder || World.meshes.roadShoulder.thinInstanceCount < 1) throw new Error('路肩实例缺失');
+  if (World.meshes.roadShoulder) throw new Error('路肩应已移除');
   return 'OK: 多格放置 ' + placed.join(' ') + '; 推平整体拆除通过; 招牌实例数=' + signs.join('/');
 })()`);
 console.log(result);
