@@ -1062,7 +1062,7 @@ const World = {
       if (b.type === 'hospital' && !dead) {
         const sign = (key, lx, ly, lz, w, h, extra) => {
           const px = lx * cs - lz * sn, pz = lx * sn + lz * cs;
-          _pushBox(signs[key], null, wx + px, ly, wz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
+          this._pushBox(signs[key], null, wx + px, ly, wz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
         };
         sign('hospName', 0, 0.93, 0.426, 0.5, 0.14);       // 医院（檐口红带）
         sign('hospER', -0.18, 0.59, 0.426, 0.3, 0.085);    // 急诊 入口
