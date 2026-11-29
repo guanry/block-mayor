@@ -106,8 +106,9 @@ const result = C(`(() => {
   World.setHeatView(true); World.applyLevelVisuals(4); World.camOrbit(2, 2); World.camPanDrag(2, 2); World.camZoom(-10);
   World.resetCamera();
   if (Math.abs(World.camera.alpha - 1.25) > 0.001 || Math.abs(World.camera.beta - 0.72) > 0.001) throw new Error('resetCamera 未恢复开局视角');
-  const signs = ['hospName','hospER','hospPharm','hospSide','hallName'].map(k => World.meshes[k].thinInstanceCount);
-  if (signs.some(n => n < 1)) throw new Error('招牌实例缺失: ' + signs.join('/'));
+  const signKeys = ['hospName','hospER','hospPharm','hospSide','hallName','schoolName'];
+  const signs = signKeys.map(k => World.meshes[k].thinInstanceCount);
+  if (signs.some(n => n < 1)) throw new Error('招牌实例缺失: ' + signKeys.join('/') + ' = ' + signs.join('/'));
   return 'OK: 多格放置 ' + placed.join(' ') + '; 推平整体拆除通过; 招牌实例数=' + signs.join('/');
 })()`);
 console.log(result);

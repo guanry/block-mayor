@@ -435,6 +435,7 @@ const World = {
       ['hospPharm', ['药房 窗口内'], '#22262b', '#ffffff', 42],
       ['hospSide', ['健康', '社区', '关怀每一步'], '#8e3f34', '#ffffff', 88, [1.15, 1.15, 0.5]],
       ['hallName', ['市政厅'], '#e8e0cc', '#8e3f34', 76],
+      ['schoolName', ['学校'], '#e8d3a0', '#4a3520', 118],   // 乡村小学木牌
     ];
     for (const [name, lines, bg, fg, fontSize, sizes] of defs) {
       const tex = this._canvasTex((g, S) => {
@@ -977,18 +978,55 @@ const World = {
       if (l >= 4) p.push({ y: 1.88, w: 0.08, h: 0.12, d: 0.08, c: '#d9b84f', neon: true });
       return p;
     },
+    /* 乡村小学：原木校舍 + 茅草人字坡顶 + 教室黑板课桌 + 旗杆 + 木栅栏院落（参照乡村学校实景） */
     school3x3() {
-      const p = World.bigBuilding(3, 3, {
-        wall: '#f0e0c0', wall2: '#e4d2b0', trim: '#d8d0bc', plaza: '#cfc8b4',
-        glass: '#a8d4e4', gable: true, roof: '#c95f4a', roof2: '#a8433a',
-      });
-      p.push({ y: 0.26, w: 0.26, h: 0.08, d: 0.14, c: '#c9a56a', x: -0.5, z: 0.7 });      // 课桌
-      p.push({ y: 0.26, w: 0.26, h: 0.08, d: 0.14, c: '#c9a56a', x: 0.5, z: 0.7 });
-      p.push({ y: 0.28, w: 0.06, h: 0.2, d: 0.06, c: '#5f7fd9', x: -0.5, z: 0.5 });
-      p.push({ y: 0.32, w: 0.44, h: 0.22, d: 0.03, c: '#8f6a4a', x: -0.95, z: 1.45 });    // 布告栏
-      p.push({ y: 0.75, w: 0.03, h: 0.9, d: 0.03, c: '#e8e4d8', x: 1.15, z: -0.4 });      // 屋顶旗杆
-      p.push({ y: 1.1, w: 0.18, h: 0.12, d: 0.02, c: '#d94f4f', x: 1.25, z: -0.4 });
-      p.push({ y: 1.75, w: 0.12, h: 0.28, d: 0.12, c: '#b8b0a4', x: -0.6, z: -0.5 });     // 烟囱
+      const wood = '#b98d55', wood2 = '#a17a46', trim = '#e0c48a';
+      const straw = '#d9b45c', straw2 = '#c9a24c', glass = '#bfe0ea';
+      const p = [
+        /* 院子地面 + 石板小路 */
+        { y: 0.04, w: 2.94, h: 0.08, d: 2.94, c: '#9dbf6a' },
+        { y: 0.09, w: 0.42, h: 0.03, d: 1.5, c: '#cfc8b4', z: 0.95 },
+        { y: 0.09, w: 1.6, h: 0.03, d: 0.36, c: '#cfc8b4', z: 0.3 },
+        /* —— 木屋校舍（占后半，正面 +z）—— */
+        { y: 0.32, w: 2.0, h: 0.46, d: 0.08, c: wood2, z: -0.82 },          // 后墙
+        { y: 0.32, w: 0.08, h: 0.46, d: 1.6, c: wood2, x: -1.0 },            // 左墙
+        { y: 0.32, w: 0.08, h: 0.46, d: 1.6, c: wood2, x: 1.0 },             // 右墙
+        { y: 0.32, w: 0.42, h: 0.46, d: 0.1, c: wood, x: -0.79, z: 0.78 },   // 前脸木柱
+        { y: 0.32, w: 0.42, h: 0.46, d: 0.1, c: wood, x: 0.79, z: 0.78 },
+        { y: 0.32, w: 0.24, h: 0.46, d: 0.1, c: wood2, x: 0, z: 0.78 },      // 中柱
+        { y: 0.32, w: 0.6, h: 0.34, d: 0.04, c: glass, glass: true, x: -0.44, z: 0.76 }, // 左窗
+        { y: 0.32, w: 0.6, h: 0.34, d: 0.04, c: glass, glass: true, x: 0.44, z: 0.76 },  // 右窗
+        { y: 0.19, w: 0.3, h: 0.28, d: 0.06, c: '#6d4a2f', x: 0, z: 0.78 },  // 木门
+        /* 教室内部（透过窗可见）：黑板 + 课桌 */
+        { y: 0.36, w: 0.9, h: 0.22, d: 0.03, c: '#2f4a3a', z: -0.76 },       // 黑板
+        { y: 0.24, w: 0.3, h: 0.05, d: 0.16, c: '#c9a56a', x: -0.5, z: 0.2 },
+        { y: 0.24, w: 0.3, h: 0.05, d: 0.16, c: '#c9a56a', x: 0.5, z: 0.2 },
+        /* —— 茅草人字坡顶 —— */
+        { y: 0.6, w: 2.24, h: 0.08, d: 1.86, c: wood2 },                     // 檐板
+      ];
+      const rows = 6;
+      for (let i = 0; i < rows; i++) {
+        p.push({
+          y: 0.66 + i * 0.11, w: 2.2 * (1 - i / (rows + 0.5)),
+          h: 0.12, d: 1.92, c: i % 2 ? straw2 : straw,
+        });
+      }
+      p.push({ y: 1.42, w: 0.12, h: 0.12, d: 1.96, c: trim });               // 屋脊
+      /* 旗杆 + 红旗（院子左侧） */
+      p.push({ y: 0.6, w: 0.04, h: 1.0, d: 0.04, c: '#e8e4d8', x: -1.24, z: 0.5 });
+      p.push({ y: 0.98, w: 0.3, h: 0.18, d: 0.02, c: '#d94f4f', x: -1.09, z: 0.5 });
+      /* 木栅栏院落（三边，留正面入口） */
+      for (let i = -2; i <= 2; i++) {
+        p.push({ y: 0.16, w: 0.06, h: 0.2, d: 0.06, c: wood, x: i * 0.6, z: -1.3 });       // 后栏柱
+        p.push({ y: 0.16, w: 0.06, h: 0.2, d: 0.06, c: wood, x: -1.36, z: i * 0.56 });     // 左栏柱
+        p.push({ y: 0.16, w: 0.06, h: 0.2, d: 0.06, c: wood, x: 1.36, z: i * 0.56 });      // 右栏柱
+      }
+      p.push({ y: 0.22, w: 2.6, h: 0.04, d: 0.05, c: trim, z: -1.3 });
+      p.push({ y: 0.22, w: 0.05, h: 0.04, d: 2.4, c: trim, x: -1.36 });
+      p.push({ y: 0.22, w: 0.05, h: 0.04, d: 2.4, c: trim, x: 1.36 });
+      /* 花坛点缀 */
+      p.push({ y: 0.12, w: 0.24, h: 0.06, d: 0.24, c: '#6fbf5f', x: -1.0, z: 1.12 });
+      p.push({ y: 0.16, w: 0.1, h: 0.06, d: 0.1, c: '#ff8fb0', x: -1.0, z: 1.12 });
       return p;
     },
     /* 社区医院：两层红砖 + 整面玻璃幕墙 + 平屋顶十字 + 中文牌匾（参照社区医院实景） */
@@ -1219,7 +1257,7 @@ const World = {
     const city = this._city;
     const glbDesired = new Map();
     const solidM = [], solidC = [], winM = [], winC = [], neonM = [], neonC = [], glassM = [], glassC = [];
-    const signs = { hospName: [], hospER: [], hospPharm: [], hospSide: [], hallName: [] };
+    const signs = { hospName: [], hospER: [], hospPharm: [], hospSide: [], hallName: [], schoolName: [] };
     const roadBufs = { straight: [], curve: [], tjunction: [], cross: [], deck: [] };
     const tint = { 1: [], 2: [], 3: [] };
 
@@ -1352,13 +1390,16 @@ const World = {
         this._pushBox(tgt[0], tgt[1], ox + px, p.y + lift, oz + pz, p.w, p.h, p.d, pry, col);
       }
       /* 中文招牌：位置随占地尺寸缩放，跟随建筑朝向 */
-      if ((b.type === 'hospital' || b.type === 'hall') && !dead) {
+      if ((b.type === 'hospital' || b.type === 'hall' || b.type === 'school') && !dead) {
         const hw = fpW / 2, hd = fpH / 2;
         const sign = (key, lx, ly, lz, w, h, extra) => {
           const px = lx * cs - lz * sn, pz = lx * sn + lz * cs;
           this._pushBox(signs[key], null, ox + px, ly + lift, oz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
         };
-        if (b.type === 'hospital') {
+        if (b.type === 'school') {
+          /* 木牌挂在前脸檐板下（本地 z≈0.78） */
+          sign('schoolName', 0, 0.5, 0.83, 0.7, 0.16);
+        } else if (b.type === 'hospital') {
           /* 牌匾随建筑整体高度倍率抬升（HOSP_H），前脸 z 不变 */
           sign('hospName', 0, 1.38 * HOSP_H, hd - 0.09, Math.min(1.7, fpW * 0.44), 0.15);
           sign('hospER', -hw * 0.47, 0.58 * HOSP_H, hd - 0.09, Math.min(0.9, fpW * 0.23), 0.12);
