@@ -25,13 +25,27 @@ const Main = {
     this.airTraffic = new AirTrafficManager(this.city);
     this.citizenMgr = new CitizenManager(this.city);
     /* GLB 模型库加载（不阻塞；就绪后自动换装） */
-    Models.init(World.scene);
     Models.onProgress = (n, total) => {
+      const chip = document.getElementById('assetChip');
+      const ok = n - Models.failed;
+      if (chip) {
+        chip.textContent = `🧱 ${ok}/${total}` + (n === total && Models.failed ? ' ⚠' : '');
+        chip.style.color = (n === total && Models.failed) ? 'var(--red)' : 'var(--text-mute)';
+      }
       if (n === total) {
-        UI.toast('📦', `模型库加载完成（${total - Models.failed} 个 Kenney 模型）`, 'good');
+        if (Models.failed) {
+          UI.toast('⚠️', `模型加载失败 ${Models.failed}/${total}，已回落程序化方块（F12 控制台看原因）`, 'bad');
+        } else {
+          UI.toast('📦', `模型库加载完成（${total} 个 Kenney 模型）`, 'good');
+        }
         this.cityDirty = true;
       }
     };
+    Models.init(World.scene);
+    /* file:// 打开时浏览器会拦截 GLB，模型必然回落 */
+    if (location.protocol === 'file:') {
+      UI.toast('⚠️', '当前是 file:// 打开，模型会被浏览器拦截；请双击 start.bat 或运行 python server.py', 'bad');
+    }
     this.bindInput();
     this.selectTool('inspect');
     UI.refreshHUD(this.city);

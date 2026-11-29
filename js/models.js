@@ -89,6 +89,12 @@ const Models = {
   init(scene) {
     this.scene = scene;
     this.total = this._total();
+    if (!BABYLON.SceneLoader || !BABYLON.SceneLoader.LoadAssetContainerAsync) {
+      this.failed = this.total;
+      console.error('[models] 当前 Babylon 构建缺少 SceneLoader.LoadAssetContainerAsync，模型将全部回落');
+      if (this.onProgress) this.onProgress(this.total, this.total);
+      return;
+    }
     const queue = [];
     for (const k in MODEL_MANIFEST.buildings) queue.push([k, MODEL_MANIFEST.buildings[k]]);
     for (const k in MODEL_MANIFEST.trees) queue.push([k, MODEL_MANIFEST.trees[k]]);
@@ -166,7 +172,9 @@ const Models = {
         }
         if (this.onProgress) this.onProgress(this.loaded + this.failed, this.total);
       })
-      .catch(() => {
+      .catch((err) => {
+        this.lastError = key + ': ' + String(err).slice(0, 200);
+        console.warn('[models] 加载失败', key, err);
         this.failed++;
         if (this.onProgress) this.onProgress(this.loaded + this.failed, this.total);
       });

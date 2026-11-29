@@ -236,6 +236,7 @@
   .stepDots i.on { background: var(--gold); }
 
   #fps { position: absolute; left: 12px; top: 10px; font-size: var(--fs-xs); color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
+  #assetChip { position: absolute; left: 12px; top: 26px; font-size: var(--fs-xs); color: var(--text-mute); z-index: 5; font-variant-numeric: tabular-nums; }
 
   /* ---------- 响应式 ---------- */
   @media (max-width: 1440px) {
@@ -273,6 +274,7 @@
 <body>
 <canvas id="renderCanvas"></canvas>
 <div id="fps"></div>
+<div id="assetChip">🧱 —</div>
 
 <!-- 顶栏：品牌 / 核心指标 / 时间与控制 -->
 <div id="topbar" class="hud card">
@@ -422,7 +424,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=27"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=28"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -434,14 +436,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=27"></script>
-<script src="js/audio.js?v=27"></script>
-<script src="js/city.js?v=27"></script>
-<script src="js/traffic.js?v=27"></script>
-<script src="js/models.js?v=27"></script>
-<script src="js/world.js?v=27"></script>
-<script src="js/fx.js?v=27"></script>
-<script src="js/ui.js?v=27"></script>
-<script src="js/main.js?v=27"></script>
+<script src="js/system.js?v=28"></script>
+<script src="js/audio.js?v=28"></script>
+<script src="js/city.js?v=28"></script>
+<script src="js/traffic.js?v=28"></script>
+<script src="js/models.js?v=28"></script>
+<script src="js/world.js?v=28"></script>
+<script src="js/fx.js?v=28"></script>
+<script src="js/ui.js?v=28"></script>
+<script src="js/main.js?v=28"></script>
 </body>
 </html>
