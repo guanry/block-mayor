@@ -1,6 +1,7 @@
 """方块市长本地开发服务器：带 no-store 头，杜绝浏览器缓存旧脚本"""
 import http.server
 import socketserver
+import sys
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -13,7 +14,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 if __name__ == '__main__':
-    port = 8088
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8088
     with socketserver.TCPServer(('127.0.0.1', port), NoCacheHandler) as httpd:
         print(f'方块市长服务器运行中: http://127.0.0.1:{port}/ (no-store)')
         httpd.serve_forever()

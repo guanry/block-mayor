@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>方块市长 BLOCK MAYOR</title>
+<title>方块市长 BLOCK MAYOR · v31</title>
 <style>
   :root {
     /* 语义色 */
@@ -237,6 +237,7 @@
 
   #fps { position: absolute; left: 12px; top: 10px; font-size: var(--fs-xs); color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
   #assetChip { position: absolute; left: 12px; top: 26px; font-size: var(--fs-xs); color: var(--text-mute); z-index: 5; font-variant-numeric: tabular-nums; }
+  #buildTag { position: absolute; left: 12px; top: 42px; font-size: var(--fs-sm); font-weight: 700; letter-spacing: 1px; color: var(--gold); z-index: 5; }
 
   /* ---------- 响应式 ---------- */
   @media (max-width: 1440px) {
@@ -275,6 +276,7 @@
 <canvas id="renderCanvas"></canvas>
 <div id="fps"></div>
 <div id="assetChip">🧱 —</div>
+<div id="buildTag">v31 · POLY</div>
 
 <!-- 顶栏：品牌 / 核心指标 / 时间与控制 -->
 <div id="topbar" class="hud card">
