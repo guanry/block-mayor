@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方块市长 BLOCK MAYOR</title>
+<style>
+  :root {
+    --panel: rgba(16, 20, 28, 0.86);
+    --panel-border: rgba(255,255,255,0.14);
+    --gold: #ffcf5e;
+    --green: #59d95c;
+    --red: #ff6a5a;
+    --blue: #4aa8ff;
+    --text: #e8ecf2;
+    --text-dim: #9aa5b5;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1226; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--text); }
+  #renderCanvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+
+  /* ---------- 通用面板 ---------- */
+  .hud { position: absolute; z-index: 10; }
+  .card {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 10px; backdrop-filter: blur(6px);
+    box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  }
+  button { font-family: inherit; color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid var(--panel-border); border-radius: 6px; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,0.16); }
+  button.active { background: rgba(90,160,255,0.35); border-color: var(--blue); }
+
+  /* ---------- 顶栏 ---------- */
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; white-space: nowrap; }
+  #topbar .stat { display: flex; align-items: baseline; gap: 5px; padding: 0 8px; border-right: 1px solid rgba(255,255,255,0.1); }
+  #topbar .stat:last-of-type { border-right: none; }
+  #topbar .label { font-size: 11px; color: var(--text-dim); }
+  #topbar .val { font-size: 16px; font-weight: bold; font-variant-numeric: tabular-nums; }
+  #cityName { color: var(--gold); font-weight: bold; font-size: 15px; margin-right: 4px; }
+  #levelBadge { font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 10px; margin-right: 2px; letter-spacing: 1px; }
+  #levelBadge.lv1 { background: rgba(160,160,170,.2); color: #cfd4dc; }
+  #levelBadge.lv2 { background: rgba(89,217,92,.16); color: #8fe89f; }
+  #levelBadge.lv3 { background: rgba(74,168,255,.16); color: #7fc0ff; }
+  #levelBadge.lv4 { background: rgba(232,200,64,.18); color: #ffd977; }
+  #levelBadge.lv5 { background: rgba(255,111,199,.18); color: #ff8fd0; }
+  #levelBadge.lv6 { background: rgba(79,196,255,.2); color: #7fd4ff; }
+  #levelBadge.lv7 { background: rgba(207,94,255,.2); color: #d49fff; }
+  #seasonChip { font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.1); letter-spacing: 1px; }
+  #moneyVal.bad { color: var(--red); }
+  #happyVal.good { color: var(--green); } #happyVal.warn { color: var(--gold); } #happyVal.bad { color: var(--red); }
+  #speedBox { display: flex; gap: 3px; margin-left: 6px; }
+  #speedBox button { width: 34px; height: 26px; font-size: 13px; }
+  #topBtns { display: flex; gap: 5px; margin-left: 8px; }
+  #topBtns button { height: 26px; padding: 0 10px; font-size: 12px; }
+
+  /* ---------- 底部工具栏 ---------- */
+  #toolbar { bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; padding: 8px 12px 10px; max-width: 96vw; }
+  .toolGroup { display: flex; flex-direction: column; gap: 3px; }
+  .toolGroup .gname { font-size: 10px; color: var(--text-dim); text-align: center; letter-spacing: 2px; }
+  .toolGroup .gbtns { display: flex; gap: 4px; }
+  .toolBtn {
+    width: 62px; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    position: relative; border-radius: 8px;
+  }
+  .toolBtn .icon { font-size: 17px; line-height: 1; }
+  .toolBtn .tname { font-size: 11px; }
+  .toolBtn .price { font-size: 9px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .toolBtn .key { position: absolute; top: 1px; right: 3px; font-size: 8px; color: var(--text-dim); }
+  .toolBtn.active { border-color: var(--gold); background: rgba(255,207,94,0.18); }
+  .toolBtn.locked { opacity: 0.5; }
+  .toolBtn .lockTag { position: absolute; bottom: 1px; left: 3px; font-size: 8px; color: #ffb0a0; }
+
+  /* ---------- RCI 需求条 ---------- */
+  #rciBox { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+  #rciBox .rci { display: flex; align-items: center; gap: 5px; font-size: 10px; }
+  #rciBox .bar { width: 66px; height: 10px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative; }
+  #rciBox .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: all .4s; }
+  #rciBox .r { color: var(--green); } #rciBox .c { color: var(--blue); } #rciBox .i { color: var(--gold); }
+
+  /* ---------- 小地图 ---------- */
+  #minimapBox { right: 12px; bottom: 12px; padding: 6px; }
+  #minimap { width: 148px; height: 148px; display: block; image-rendering: pixelated; border-radius: 6px; cursor: crosshair; }
+  #minimapTitle { font-size: 10px; color: var(--text-dim); text-align: center; margin-top: 4px; }
+
+  /* ---------- 悬停信息 ---------- */
+  #tooltip { left: 12px; bottom: 12px; padding: 8px 12px; font-size: 12px; line-height: 1.55; max-width: 320px; pointer-events: none; white-space: pre-line; display: none; }
+  #tooltip .tt-title { color: var(--gold); font-weight: bold; }
+
+  /* ---------- 右侧面板 ---------- */
+  .panel { top: 54px; right: 12px; width: 300px; padding: 14px 16px; display: none; }
+  .panel.show { display: block; }
+  .panel h3 { font-size: 14px; margin-bottom: 10px; color: var(--gold); }
+  .panel .row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+  .panel .row .lab { color: var(--text-dim); }
+  .panel .row .num { font-variant-numeric: tabular-nums; font-weight: bold; }
+  .panel .sep { border-top: 1px solid rgba(255,255,255,0.1); margin: 8px 0; }
+  .panel input[type=range] { width: 100%; accent-color: var(--gold); }
+  .hbarRow { margin: 5px 0; }
+  .hbarRow .hl { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; }
+  .hbarRow .hbar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+  .hbarRow .hfill { height: 100%; border-radius: 3px; transition: width .5s; }
+  .achGrid { display: grid; grid-template-columns: 1fr; gap: 5px; max-height: 46vh; overflow-y: auto; }
+  .achItem { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.05); font-size: 11px; }
+  .achItem .ico { font-size: 16px; }
+  .achItem.locked { opacity: 0.42; }
+  .achItem .an { font-weight: bold; }
+  .achItem .ad { color: var(--text-dim); }
+  .achItem .ab { margin-left: auto; color: var(--gold); white-space: nowrap; }
+
+  /* ---------- Toast ---------- */
+  #toasts { top: 54px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
+  .toast {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
+    padding: 7px 16px; font-size: 13px; display: flex; gap: 8px; align-items: center;
+    animation: tin .3s ease-out; box-shadow: 0 3px 12px rgba(0,0,0,.4);
+  }
+  .toast.good { border-color: rgba(89,217,92,.55); }
+  .toast.bad { border-color: rgba(255,106,90,.55); }
+  .toast.gold { border-color: rgba(255,207,94,.65); background: rgba(70,56,18,.92); }
+  .toast.out { opacity: 0; transform: translateY(-8px); transition: all .4s; }
+  @keyframes tin { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- 弹窗 ---------- */
+  .modalWrap { position: absolute; inset: 0; background: rgba(5,8,16,0.62); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal { width: 460px; max-width: 92vw; padding: 26px 30px; }
+  .modal h1 { font-size: 24px; color: var(--gold); text-align: center; letter-spacing: 4px; margin-bottom: 4px; }
+  .modal .sub { text-align: center; color: var(--text-dim); font-size: 12px; margin-bottom: 16px; letter-spacing: 6px; }
+  .modal p { font-size: 13px; line-height: 1.8; color: var(--text); margin: 8px 0; }
+  .modal .hint { color: var(--text-dim); font-size: 12px; }
+  .modal input[type=text] {
+    width: 100%; padding: 8px 12px; font-size: 15px; border-radius: 6px;
+    border: 1px solid var(--panel-border); background: rgba(255,255,255,0.07); color: var(--text); outline: none; user-select: text;
+  }
+  .modal .bigBtn {
+    width: 100%; padding: 11px; font-size: 16px; font-weight: bold; letter-spacing: 6px;
+    background: rgba(255,207,94,0.25); border: 1px solid var(--gold); border-radius: 8px; margin-top: 14px;
+  }
+  .modal .bigBtn:hover { background: rgba(255,207,94,0.4); }
+  .modal .closeRow { text-align: center; margin-top: 14px; }
+  .modal .closeRow button { padding: 6px 26px; font-size: 13px; }
+  .kbd { display: inline-block; background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 6px; font-size: 11px; margin: 0 2px; }
+
+  #fps { position: absolute; left: 12px; top: 10px; font-size: 10px; color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<canvas id="renderCanvas"></canvas>
+<div id="fps"></div>
+
+<!-- 顶栏 -->
+<div id="topbar" class="hud card">
+  <span id="cityName">新城</span>
+  <span id="levelBadge" class="lv lv1">🏕️ Lv1 荒野营地</span>
+  <span id="seasonChip">🌸春 ☀️晴</span>
+  <span class="stat"><span class="label">年月</span><span class="val" id="dateVal">2027.01</span></span>
+  <span class="stat"><span class="label">资金</span><span class="val" id="moneyVal">¥20000</span></span>
+  <span class="stat"><span class="label">人口</span><span class="val" id="popVal">0</span></span>
+  <span class="stat"><span class="label">幸福</span><span class="val" id="happyVal">55</span></span>
+  <span class="stat"><span class="label">就业</span><span class="val" id="empVal">100%</span></span>
+  <div id="speedBox">
+    <button id="spd0" title="暂停">⏸</button>
+    <button id="spd1" class="active" title="正常">▶</button>
+    <button id="spd2" title="快速">▶▶</button>
+    <button id="spd3" title="极速">▶▶▶</button>
+  </div>
+  <div id="topBtns">
+    <button id="btnTraffic" title="交通热力视图">🚗</button>
+    <button id="btnBudget" title="预算">💰</button>
+    <button id="btnStats" title="统计">📊</button>
+    <button id="btnAch" title="成就">🏆</button>
+    <button id="btnHelp" title="帮助">❔</button>
+    <button id="btnMute" title="声音">🔊</button>
+  </div>
+</div>
+
+<!-- 底部工具栏 -->
+<div id="toolbar" class="hud card"></div>
+
+<!-- 小地图 -->
+<div id="minimapBox" class="hud card">
+  <canvas id="minimap" width="148" height="148"></canvas>
+  <div id="minimapTitle">城市地图 · 点击跳转</div>
+</div>
+
+<!-- 悬停信息 -->
+<div id="tooltip" class="hud card"></div>
+
+<!-- 预算面板 -->
+<div id="panelBudget" class="panel hud card">
+  <h3>💰 市政预算</h3>
+  <div class="row"><span class="lab">住宅税收入</span><span class="num" id="incR">¥0</span></div>
+  <div class="row"><span class="lab">商业税收入</span><span class="num" id="incC">¥0</span></div>
+  <div class="row"><span class="lab">工业税收入</span><span class="num" id="incI">¥0</span></div>
+  <div class="row"><span class="lab">月总收入</span><span class="num" id="incT" style="color:var(--green)">¥0</span></div>
+  <div class="row"><span class="lab">月总支出</span><span class="num" id="expT" style="color:var(--red)">¥0</span></div>
+  <div class="row"><span class="lab">月结余</span><span class="num" id="netT">¥0</span></div>
+  <div class="sep"></div>
+  <div class="row"><span class="lab">税率（%）： <b id="taxLabel">9</b></span><span class="num hint" style="color:var(--text-dim);font-size:10px">9% 为心理平衡点</span></div>
+  <input type="range" id="taxSlider" min="0" max="20" step="1" value="9">
+  <div class="hint" style="font-size:10px;color:var(--text-dim);margin-top:6px">高税收来钱快但市民会不高兴；赤字时民生服务停摆。</div>
+</div>
+
+<!-- 统计面板 -->
+<div id="panelStats" class="panel hud card">
+  <h3>📊 城市统计</h3>
+  <div class="row"><span class="lab">城市等级</span><span class="num" id="lvStat" style="color:var(--gold)">Lv1 荒野营地</span></div>
+  <div class="hbarRow"><div class="hl"><span>进化进度（人口）</span><span id="vLv">0 / 100</span></div><div class="hbar"><div class="hfill" id="bLv" style="background:var(--gold)"></div></div></div>
+  <div class="sep"></div>
+  <div class="hbarRow"><div class="hl"><span>教育覆盖</span><span id="vEdu">0%</span></div><div class="hbar"><div class="hfill" id="bEdu" style="background:#59d95c"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>医疗覆盖</span><span id="vHealth">0%</span></div><div class="hbar"><div class="hfill" id="bHealth" style="background:#ff7a9a"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>治安覆盖</span><span id="vSafety">0%</span></div><div class="hbar"><div class="hfill" id="bSafety" style="background:#4aa8ff"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>休闲覆盖</span><span id="vLeisure">0%</span></div><div class="hbar"><div class="hfill" id="bLeisure" style="background:#9fce6a"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>污染程度</span><span id="vPol">0%</span></div><div class="hbar"><div class="hfill" id="bPol" style="background:#a88f50"></div></div></div>
+  <div class="hbarRow"><div class="hl"><span>交通拥堵</span><span id="vCong">0%</span></div><div class="hbar"><div class="hfill" id="bCong" style="background:#ff6a4a"></div></div></div>
+  <div class="sep"></div>
+  <div class="row"><span class="lab">电力需求 / 容量</span><span class="num" id="powerT">0 / 0</span></div>
+  <div class="row"><span class="lab">供水需求 / 容量</span><span class="num" id="waterT">0 / 0</span></div>
+  <div class="row"><span class="lab">岗位 / 劳动人口</span><span class="num" id="jobsT">0 / 0</span></div>
+  <div class="row"><span class="lab">失业率</span><span class="num" id="unempT">0%</span></div>
+  <div class="row"><span class="lab">住宅 / 商业 / 工业</span><span class="num" id="bldT">0 / 0 / 0</span></div>
+</div>
+
+<!-- 成就面板 -->
+<div id="panelAch" class="panel hud card">
+  <h3>🏆 成就与目标</h3>
+  <div class="achGrid" id="achGrid"></div>
+</div>
+
+<!-- Toast 容器 -->
+<div id="toasts" class="hud"></div>
+
+<!-- 开局弹窗 -->
+<div class="modalWrap" id="modalStart">
+  <div class="modal card">
+    <h1>方块市长</h1>
+    <div class="sub">B L O C K &nbsp; M A Y O R</div>
+    <p>市长您好！这片河谷荒野就是您的城市蓝图。</p>
+    <p class="hint">
+      🛣️ 先铺<b>道路</b>，再涂<b>住宅/商业/工业分区</b>——楼房会在邻路的分区上自动长出来（需要<b>电厂 + 水厂</b>供电供水）。<br>
+      🏫 建设<b>学校、医院、警察局、消防局、公园</b>提升幸福度与地价。<br>
+      🚗 车流会真实寻路，拥堵会拉低幸福度——修平行路疏解交通。<br>
+      🔥 小心火灾蔓延，消防覆盖是唯一解药。
+    </p>
+    <p style="margin-top:10px">给你的城市起个名字：</p>
+    <input type="text" id="cityNameInput" value="阳光河谷" maxlength="12">
+    <button class="bigBtn" id="btnStart">就 职 开 市</button>
+  </div>
+</div>
+
+<!-- 帮助弹窗 -->
+<div class="modalWrap" id="modalHelp" style="display:none">
+  <div class="modal card">
+    <h1 style="font-size:18px">操作说明</h1>
+    <p class="hint">
+      <span class="kbd">左键</span>建造/涂色（道路与分区可按住拖画）<br>
+      <span class="kbd">右键拖动</span>旋转视角　<span class="kbd">中键/空格+左键</span>平移　<span class="kbd">滚轮</span>缩放<br>
+      <span class="kbd">方向键</span>移动视角　<span class="kbd">,/.</span>旋转　<span class="kbd">H</span>交通热力视图　<span class="kbd">F2</span>暂停/继续<br>
+      <span class="kbd">1 2</span>道路/桥梁　<span class="kbd">Q W E</span>三类分区　<span class="kbd">A S D</span>电厂/风电/水厂<br>
+      <span class="kbd">Z X C V B</span>学校/医院/警察/消防/公园　<span class="kbd">0</span>推土机
+    </p>
+    <p class="hint">💡 水电沿<b>路网</b>传播：设施必须邻路，容量有限——末端建筑会先断供。</p>
+    <div class="closeRow"><button id="btnHelpClose">知道了</button></div>
+  </div>
+</div>
+
+<script src="js/lib/babylon.js?v=2"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=21"></script>
+<script>
+  if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
+  }
+</script>
+<script>
+  /* Babylon 本地加载兜底：CDN 回退 */
+  if (typeof BABYLON === 'undefined') {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
+  }
+</script>
+<script src="js/system.js?v=21"></script>
+<script src="js/audio.js?v=21"></script>
+<script src="js/city.js?v=21"></script>
+<script src="js/traffic.js?v=21"></script>
+<script src="js/models.js?v=21"></script>
+<script src="js/world.js?v=21"></script>
+<script src="js/fx.js?v=21"></script>
+<script src="js/ui.js?v=21"></script>
+<script src="js/main.js?v=21"></script>
+</body>
+</html>
