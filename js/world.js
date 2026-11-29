@@ -882,12 +882,12 @@ const World = {
           for (const [dx, dy, ox, oz, w, d] of sides) {
             const nb = this._city.tile(t.x + dx, t.y + dy);
             if (nb && nb.road) continue;
-            this._pushBox(solidM, solidC, wx + ox, 0.55, wz + oz, w, 0.06, d, 0, '#c9c4b8');
+            this._pushBox(solidM, solidC, wx + ox, 0.11, wz + oz, w, 0.05, d, 0, '#c9c4b8');
           }
           /* 路口转角铺装：四个角的小白块 */
           if (t._rk === 'cross' || t._rk === 'tjunction') {
             for (const [ox, oz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
-              this._pushBox(solidM, solidC, wx + ox, 0.565, wz + oz, 0.12, 0.02, 0.12, 0, '#f0eee2');
+              this._pushBox(solidM, solidC, wx + ox, 0.115, wz + oz, 0.12, 0.02, 0.12, 0, '#f0eee2');
             }
           }
         }
