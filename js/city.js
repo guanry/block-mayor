@@ -151,6 +151,7 @@ class City {
     if (!t) return { ok: false, reason: '超出城市边界' };
     const T = TOOLS[toolId];
     if (!T) return { ok: false, reason: '未知工具' };
+    if (T.shape === 'inspect') return { ok: false, reason: '浏览模式' };
     if (toolId === 'road' || toolId === 'bridge') {
       if (t.hold) return { ok: false, reason: '机场设施占用' };
       const water = t.terrain === T_WATER;

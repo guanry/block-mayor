@@ -33,7 +33,7 @@ const Main = {
       }
     };
     this.bindInput();
-    this.selectTool('road');
+    this.selectTool('inspect');
     UI.refreshHUD(this.city);
     UI.refreshRCI(this.city);
     UI.drawMinimap(this.city, false);
@@ -67,6 +67,8 @@ const Main = {
     this.tool = id;
     UI.selectToolBtn(id);
     this.clearOverlay();
+    /* 浏览模式用手型光标，建造模式用准星 */
+    if (UI.els.canvas) UI.els.canvas.style.cursor = id === 'inspect' ? 'grab' : 'crosshair';
   },
 
   setSpeed(i) {
@@ -83,6 +85,7 @@ const Main = {
 
   /* 建造一格 */
   applyTool(gx, gy) {
+    if (this.tool === 'inspect') return false;
     const city = this.city;
     const chk = city.canPlace(this.tool, gx, gy);
     if (!chk.ok) {
@@ -130,7 +133,7 @@ const Main = {
         if (window.__clickLog.length > 30) window.__clickLog.shift();
       } catch (err) {}
       if (e.button === 2) this._drag = { mode: 'orbit', x: e.clientX, y: e.clientY };
-      else if (e.button === 1 || (e.button === 0 && this._keys[' '])) this._drag = { mode: 'pan', x: e.clientX, y: e.clientY };
+      else if (e.button === 1 || (e.button === 0 && (this._keys[' '] || this.tool === 'inspect'))) this._drag = { mode: 'pan', x: e.clientX, y: e.clientY };
       else if (e.button === 0 && this.tool) {
         const t = World.pickTile(e.clientX, e.clientY);
         if (t) {
@@ -145,6 +148,7 @@ const Main = {
           this.hover(e.clientX, e.clientY);
         }
       }
+      if (this._drag && this._drag.mode !== 'paint') cv.style.cursor = 'grabbing';
     });
 
     cv.addEventListener('pointermove', e => {
@@ -176,6 +180,7 @@ const Main = {
 
     window.addEventListener('pointerup', e => {
       this._drag = null;
+      cv.style.cursor = this.tool === 'inspect' ? 'grab' : 'crosshair';
       UI.updatePaintCost(0);
       /* 拖画/点击结束后立刻刷新悬停预览，清掉停留在旧位置的绿/红块 */
       this._lastHover = 0;
@@ -194,7 +199,7 @@ const Main = {
       if (e.key === 'Escape') {
         UI.closePanels();
         UI.els.modalHelp.style.display = 'none';
-        this.selectTool(this.tool);   // 保持工具，清预览
+        this.selectTool('inspect');   // Esc = 回到浏览模式
         return;
       }
       /* 工具快捷键 */
@@ -226,7 +231,7 @@ const Main = {
     const t = World.pickTile(px, py);
     if (!t) { this.clearOverlay(); UI.showTooltip(''); return; }
     UI.showTooltip(this.city.tileInfo(t.x, t.y), px, py);
-    if (!this.tool) { this.clearOverlay(); return; }
+    if (!this.tool || this.tool === 'inspect') { this.clearOverlay(); return; }
     const T = TOOLS[this.tool];
     const okList = [], badList = [];
     if (T.radius) {

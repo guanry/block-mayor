@@ -392,7 +392,7 @@
       <h1 style="font-size:18px">第一步 · 修路</h1>
       <div class="sub" style="letter-spacing:2px">道 路 是 城 市 的 血 脉</div>
       <p>按 <span class="kbd">1</span> 选择道路，按住左键在草地上拖画。建筑必须<b>邻路</b>，水电也沿路网传播。</p>
-      <p class="hint">初始道路已经铺在市政厅门前，从那里向外延伸即可。</p>
+      <p class="hint">初始道路已经铺在市政厅门前。看不全地图？按 <span class="kbd">I</span> 切到浏览模式，左键拖动即可平移。</p>
       <button class="bigBtn" id="btnStep2">下 一 步</button>
     </div>
     <div class="step" data-step="3" style="display:none">
@@ -411,8 +411,8 @@
     <h1 style="font-size:18px">操作说明</h1>
     <p class="hint">
       <span class="kbd">左键</span>建造/涂色（道路与分区可按住拖画）<br>
-      <span class="kbd">右键拖动</span>旋转视角　<span class="kbd">中键/空格+左键</span>平移　<span class="kbd">滚轮</span>缩放<br>
-      <span class="kbd">方向键</span>移动视角　<span class="kbd">,/.</span>旋转　<span class="kbd">H</span>交通热力视图　<span class="kbd">F2</span>暂停/继续<br>
+      <span class="kbd">I / Esc</span>浏览模式：左键拖动平移　<span class="kbd">右键拖动</span>旋转　<span class="kbd">滚轮</span>缩放<br>
+      <span class="kbd">中键 / 空格+左键</span>任意模式下平移　<span class="kbd">方向键</span>移动视角<br>
       <span class="kbd">1 2</span>道路/桥梁　<span class="kbd">Q W E</span>三类分区　<span class="kbd">A S D</span>电厂/风电/水厂<br>
       <span class="kbd">Z X C V B</span>学校/医院/警察/消防/公园　<span class="kbd">0</span>推土机
     </p>
@@ -422,7 +422,7 @@
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=26"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=27"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -434,14 +434,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=26"></script>
-<script src="js/audio.js?v=26"></script>
-<script src="js/city.js?v=26"></script>
-<script src="js/traffic.js?v=26"></script>
-<script src="js/models.js?v=26"></script>
-<script src="js/world.js?v=26"></script>
-<script src="js/fx.js?v=26"></script>
-<script src="js/ui.js?v=26"></script>
-<script src="js/main.js?v=26"></script>
+<script src="js/system.js?v=27"></script>
+<script src="js/audio.js?v=27"></script>
+<script src="js/city.js?v=27"></script>
+<script src="js/traffic.js?v=27"></script>
+<script src="js/models.js?v=27"></script>
+<script src="js/world.js?v=27"></script>
+<script src="js/fx.js?v=27"></script>
+<script src="js/ui.js?v=27"></script>
+<script src="js/main.js?v=27"></script>
 </body>
 </html>

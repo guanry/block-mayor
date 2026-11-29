@@ -27,6 +27,7 @@ const DAYS_PER_MONTH = 30;
 /* ---------- 工具定义（可建造项） ---------- */
 /* shape: 'road' 拖画 | 'zone' 涂色 | 'building' 单点 | 'bulldoze' 推平 */
 const TOOLS = {
+  inspect:   { id: 'inspect',   name: '浏览',   shape: 'inspect',  cost: 0,    desc: '查看城市：左键拖动平移，右键旋转，滚轮缩放', key: 'i' },
   road:      { id: 'road',      name: '道路',   shape: 'road',     cost: 12,   desc: '拖画铺设。城市血脉：连通建筑、输送水电、承载车流', key: '1' },
   bridge:    { id: 'bridge',    name: '桥梁',   shape: 'road',     cost: 60,   desc: '跨河道路，造价高昂。天堑变通途', key: '2' },
   bulldoze:  { id: 'bulldoze',  name: '推土机', shape: 'bulldoze', cost: 4,    desc: '拆除建筑/分区/道路/树木，清理废墟', key: '0' },
@@ -48,6 +49,7 @@ const TOOLS = {
   spaceport: { id: 'spaceport', name: '穿梭站', shape: 'building', cost: 15000, upkeep: 260, jobs: 45, power: 220, water: 130, levelReq: 7, desc: '宇宙穿梭站：45 岗位 + 每月星际旅游收入 ¥520，定期火箭发射（Lv7 解锁）', key: 'k' },
 };
 const TOOL_GROUPS = [
+  { name: '视图', ids: ['inspect'] },
   { name: '交通', ids: ['road', 'bridge', 'bulldoze'] },
   { name: '分区', ids: ['zoneR', 'zoneC', 'zoneI'] },
   { name: '公用', ids: ['power_coal', 'power_wind', 'water_plant', 'solar'] },

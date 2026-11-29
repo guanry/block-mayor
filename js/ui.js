@@ -46,6 +46,7 @@ const UI = {
     const bar = this.els.toolbar;
     bar.innerHTML = '';
     const icons = {
+      inspect: '👁️',
       road: '🛣️', bridge: '🌉', bulldoze: '💥',
       zoneR: '🏘️', zoneC: '🏬', zoneI: '🏭',
       power_coal: '⚡', power_wind: '🌀', water_plant: '💧', solar: '🔆',
@@ -63,9 +64,10 @@ const UI = {
       gb.className = 'gbtns';
       for (const id of g.ids) {
         const T = TOOLS[id];
+        const priceTxt = T.shape === 'inspect' ? '查看' : `¥${T.cost}${T.shape === 'building' ? '' : '/格'}`;
         const b = document.createElement('button');
         b.className = 'toolBtn';
-        b.innerHTML = `<span class="icon">${icons[id] || '▪'}</span><span class="tname">${T.name}</span><span class="price">¥${T.cost}${T.shape === 'building' ? '' : '/格'}</span><span class="key">${T.key.toUpperCase()}</span>`;
+        b.innerHTML = `<span class="icon">${icons[id] || '▪'}</span><span class="tname">${T.name}</span><span class="price">${priceTxt}</span><span class="key">${T.key.toUpperCase()}</span>`;
         b.title = `${T.name} · ${T.desc}`;
         b.setAttribute('aria-label', T.name);
         if (T.levelReq && T.levelReq > 1) {
@@ -114,7 +116,9 @@ const UI = {
     const unit = T.shape === 'building' ? '' : '/格';
     const up = T.upkeep ? ` · 维护 ¥${T.upkeep}/月` : '';
     ti.querySelector('.ti-name').textContent = T.name;
-    ti.querySelector('.ti-cost').textContent = `建造 ¥${T.cost}${unit}${up}`;
+    ti.querySelector('.ti-cost').textContent = T.shape === 'inspect'
+      ? '免费 · 左键拖动平移'
+      : `建造 ¥${T.cost}${unit}${up}`;
     ti.querySelector('.ti-desc').textContent = T.desc || '';
   },
 
