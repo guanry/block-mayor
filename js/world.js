@@ -128,6 +128,18 @@ const World = {
     cubeNeon.material = this._matNeon;
     this.meshes.cubeNeon = cubeNeon;
 
+    /* 医院玻璃幕墙：半透明，室内病床/前台可见 */
+    const cubeGlass = this._makeCube('cubeGlass', null);
+    const glassMat = new BABYLON.StandardMaterial('mGlass', this.scene);
+    glassMat.diffuseColor = BABYLON.Color3.FromHexString('#9fd0e0');
+    glassMat.emissiveColor = BABYLON.Color3.FromHexString('#26434e');
+    glassMat.alpha = 0.46;
+    glassMat.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+    cubeGlass.material = glassMat;
+    this.meshes.cubeGlass = cubeGlass;
+    /* 医院中文招牌（DynamicTexture 像素字） */
+    this._makeHospitalSigns();
+
     /* 车辆动态实例 */
     const cubeCar = this._makeCube('cubeCar', this._matSolid);
     this._carMat = new Float32Array(TRAFFIC.maxCars * 2 * 16);
@@ -409,6 +421,35 @@ const World = {
     return m;
   },
 
+  /* 医院招牌：中文像素字，NEAREST 采样保持体素风 */
+  _makeHospitalSigns() {
+    const defs = [
+      ['hospName', ['医院'], '#8e3f34', '#ffffff', 96],
+      ['hospER', ['急诊 入口'], '#22262b', '#ffffff', 50],
+      ['hospPharm', ['药房 窗口内'], '#22262b', '#ffffff', 42],
+      ['hospSide', ['健康', '社区'], '#8e3f34', '#ffffff', 84],
+    ];
+    for (const [name, lines, bg, fg, fontSize] of defs) {
+      const tex = this._canvasTex((g, S) => {
+        g.fillStyle = bg; g.fillRect(0, 0, S, S);
+        g.fillStyle = fg;
+        g.font = `bold ${fontSize}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        lines.forEach((ln, i) => g.fillText(ln, S / 2, S * (i + 0.5) / lines.length));
+      }, 256);
+      const m = new BABYLON.StandardMaterial(name + 'Mat', this.scene);
+      m.diffuseTexture = tex;
+      m.emissiveTexture = tex;
+      m.emissiveColor = new BABYLON.Color3(0.5, 0.5, 0.5);
+      m.specularColor = new BABYLON.Color3(0, 0, 0);
+      const q = BABYLON.MeshBuilder.CreateBox(name, { width: 1, height: 1, depth: 0.04 }, this.scene);
+      q.material = m;
+      q.isPickable = false; q.alwaysSelectAsActiveMesh = true; q.doNotSyncBoundingInfo = true; q.freezeWorldMatrix();
+      q.thinInstanceCount = 0;
+      this.meshes[name] = q;
+    }
+  },
+
   /* ============================================================
    * 水面
    * ============================================================ */
@@ -671,19 +712,56 @@ const World = {
       ];
     },
     hospital() {
+      /* 社区医院：红砖两层 + 玻璃幕墙 + 屋顶白十字 + 中文招牌
+         墙体拆成薄板围出空腔，玻璃半透明，室内病床/前台才看得见 */
+      const brick = '#a85444', brick2 = '#9c4b3e', trim = '#d8d0bc', glass = '#a8d4e4';
       return [
-        { y: 0.03, w: 0.94, h: 0.06, d: 0.94, c: '#b8b0a4' },
-        { y: 0.11, w: 0.94, h: 0.1, d: 0.94, c: '#c8ccc8' },                        // 裙楼
-        { y: 0.585, w: 0.86, h: 0.95, d: 0.86, c: '#f2f2ee', win: true },           // 主楼
-        { y: 1.10, w: 0.9, h: 0.08, d: 0.9, c: '#d8d8d2' },                         // 屋顶
-        { y: 1.19, w: 0.28, h: 0.07, d: 0.09, c: '#e04f4f' },                       // 红十字
-        { y: 1.19, w: 0.09, h: 0.07, d: 0.28, c: '#e04f4f' },
-        { y: 1.15, w: 0.36, h: 0.04, d: 0.36, c: '#3a3f45', x: 0.26, z: -0.26 },    // 屋顶停机坪
-        { y: 1.18, w: 0.05, h: 0.04, d: 0.22, c: '#f2f2ee', x: 0.26, z: -0.26 },    // "H"
-        { y: 1.18, w: 0.22, h: 0.04, d: 0.05, c: '#f2f2ee', x: 0.26, z: -0.26 },
-        { y: 0.40, w: 0.4, h: 0.04, d: 0.1, c: '#e8e4d8', z: 0.45 },                // 雨棚
-        { y: 0.19, w: 0.3, h: 0.16, d: 0.16, c: '#f2f2ee', x: -0.32, z: 0.32 },     // 救护车
-        { y: 0.19, w: 0.31, h: 0.05, d: 0.17, c: '#e04f4f', x: -0.32, z: 0.32 },    // 车身红条
+        { y: 0.03, w: 0.94, h: 0.06, d: 0.94, c: '#b8b0a4' },                       // 基座
+        { y: 0.075, w: 0.9, h: 0.03, d: 0.86, c: trim },                            // 一层地板
+        { y: 0.31, w: 0.88, h: 0.44, d: 0.06, c: brick, z: -0.38 },                 // 后墙
+        { y: 0.31, w: 0.06, h: 0.44, d: 0.82, c: brick, x: -0.41 },                 // 侧墙
+        { y: 0.31, w: 0.06, h: 0.44, d: 0.82, c: brick, x: 0.41 },
+        { y: 0.56, w: 0.9, h: 0.04, d: 0.86, c: trim },                             // 楼板
+        { y: 0.75, w: 0.88, h: 0.32, d: 0.06, c: brick2, z: -0.38 },
+        { y: 0.75, w: 0.06, h: 0.32, d: 0.82, c: brick2, x: -0.41 },
+        { y: 0.75, w: 0.06, h: 0.32, d: 0.82, c: brick2, x: 0.41 },
+        /* 玻璃幕墙 + 砖砌竖梃 */
+        { y: 0.32, w: 0.76, h: 0.42, d: 0.04, c: glass, glass: true, z: 0.4 },
+        { y: 0.75, w: 0.76, h: 0.3, d: 0.04, c: glass, glass: true, z: 0.4 },
+        { y: 0.32, w: 0.05, h: 0.44, d: 0.06, c: brick, x: -0.28, z: 0.4 },
+        { y: 0.32, w: 0.05, h: 0.44, d: 0.06, c: brick, x: -0.09, z: 0.4 },
+        { y: 0.32, w: 0.05, h: 0.44, d: 0.06, c: brick, x: 0.09, z: 0.4 },
+        { y: 0.32, w: 0.05, h: 0.44, d: 0.06, c: brick, x: 0.28, z: 0.4 },
+        { y: 0.75, w: 0.05, h: 0.32, d: 0.06, c: brick2, x: -0.28, z: 0.4 },
+        { y: 0.75, w: 0.05, h: 0.32, d: 0.06, c: brick2, x: 0, z: 0.4 },
+        { y: 0.75, w: 0.05, h: 0.32, d: 0.06, c: brick2, x: 0.28, z: 0.4 },
+        /* 室内：二楼病床 + 一楼接待台 */
+        { y: 0.63, w: 0.18, h: 0.05, d: 0.14, c: '#e8eaee', x: -0.26, z: 0.16 },
+        { y: 0.63, w: 0.18, h: 0.05, d: 0.14, c: '#e8eaee', x: 0.02, z: 0.16 },
+        { y: 0.63, w: 0.18, h: 0.05, d: 0.14, c: '#e8eaee', x: 0.3, z: 0.16 },
+        { y: 0.67, w: 0.08, h: 0.04, d: 0.12, c: '#cfe0ea', x: -0.26, z: 0.1 },
+        { y: 0.67, w: 0.08, h: 0.04, d: 0.12, c: '#cfe0ea', x: 0.02, z: 0.1 },
+        { y: 0.26, w: 0.3, h: 0.16, d: 0.1, c: '#d8d0bc', x: -0.12, z: 0.12 },
+        /* 屋顶：红檐口 + 平顶 + 女儿墙 */
+        { y: 0.93, w: 0.92, h: 0.1, d: 0.86, c: '#8e3f34' },
+        { y: 1.0, w: 0.92, h: 0.04, d: 0.86, c: trim },
+        { y: 1.07, w: 0.92, h: 0.1, d: 0.05, c: brick2, z: -0.41 },
+        { y: 1.07, w: 0.92, h: 0.1, d: 0.05, c: brick2, z: 0.41 },
+        { y: 1.07, w: 0.05, h: 0.1, d: 0.86, c: brick2, x: -0.44 },
+        { y: 1.07, w: 0.05, h: 0.1, d: 0.86, c: brick2, x: 0.44 },
+        /* 屋顶白十字（深色描边） */
+        { y: 1.15, w: 0.24, h: 0.06, d: 0.24, c: '#4a4a4a' },
+        { y: 1.27, w: 0.1, h: 0.24, d: 0.08, c: '#4a4a4a' },
+        { y: 1.27, w: 0.3, h: 0.1, d: 0.08, c: '#4a4a4a' },
+        { y: 1.29, w: 0.07, h: 0.22, d: 0.1, c: '#f2f2ee' },
+        { y: 1.29, w: 0.28, h: 0.07, d: 0.1, c: '#f2f2ee' },
+        /* 入口雨棚 + 台阶 + 花箱 */
+        { y: 0.51, w: 0.34, h: 0.05, d: 0.16, c: trim, z: 0.46 },
+        { y: 0.1, w: 0.4, h: 0.06, d: 0.14, c: '#cfc8b4', z: 0.46 },
+        { y: 0.2, w: 0.1, h: 0.16, d: 0.1, c: '#a86a4a', x: -0.36, z: 0.44 },
+        { y: 0.3, w: 0.12, h: 0.12, d: 0.12, c: '#5faf55', x: -0.36, z: 0.44 },
+        { y: 0.2, w: 0.1, h: 0.16, d: 0.1, c: '#a86a4a', x: 0.36, z: 0.44 },
+        { y: 0.3, w: 0.12, h: 0.12, d: 0.12, c: '#5faf55', x: 0.36, z: 0.44 },
       ];
     },
     police() {
@@ -843,8 +921,10 @@ const World = {
       -s * d, 0, c * d, 0,
       x, y, z, 1
     );
-    const col = _COLORS(color);
-    cols.push(col[0], col[1], col[2], 1);
+    if (cols) {
+      const col = _COLORS(color);
+      cols.push(col[0], col[1], col[2], 1);
+    }
   },
 
   _setInstances(mesh, mats, cols, isStatic) {
@@ -860,7 +940,8 @@ const World = {
   syncCity() {
     const city = this._city;
     const glbDesired = new Map();
-    const solidM = [], solidC = [], winM = [], winC = [], neonM = [], neonC = [];
+    const solidM = [], solidC = [], winM = [], winC = [], neonM = [], neonC = [], glassM = [], glassC = [];
+    const signs = { hospName: [], hospER: [], hospPharm: [], hospSide: [] };
     const roadBufs = { straight: [], curve: [], tjunction: [], cross: [], deck: [] };
     const tint = { 1: [], 2: [], 3: [] };
 
@@ -948,13 +1029,14 @@ const World = {
         glbDesired.set(t.i, { key: mkey, x: t.x, y: t.y, ry: yawG });
         continue;
       }
-      /* 分区楼房朝向：门窗（本地 +z 面）优先朝邻接道路；四向无路时按 variant 随机 */
+      /* 门窗（本地 +z 面）优先朝邻接道路：分区楼房 + 医院门脸；
+         四向无路时分区按 variant 随机，医院默认朝南 */
       let yaw = 0;
-      if (b.zone && b.level > 0) {
+      if ((b.zone && b.level > 0) || b.type === 'hospital') {
         const rN = !!city.tile(t.x, t.y - 1)?.road, rS = !!city.tile(t.x, t.y + 1)?.road;
         const rW = !!city.tile(t.x - 1, t.y)?.road, rE = !!city.tile(t.x + 1, t.y)?.road;
         yaw = rS ? 0 : rE ? Math.PI * 1.5 : rN ? Math.PI : rW ? Math.PI / 2
-            : (b.variant % 4) * Math.PI / 2;
+            : (b.zone ? (b.variant % 4) * Math.PI / 2 : 0);
       }
       const cs = Math.cos(yaw), sn = Math.sin(yaw);
       const parts = this._bldParts(t, b);
@@ -973,8 +1055,19 @@ const World = {
           px = nx;
           pry += yaw;
         }
-        const tgt = p.neon ? [neonM, neonC] : (p.win && !dead) ? [winM, winC] : [solidM, solidC];
+        const tgt = p.glass ? [glassM, glassC] : p.neon ? [neonM, neonC] : (p.win && !dead) ? [winM, winC] : [solidM, solidC];
         this._pushBox(tgt[0], tgt[1], wx + px, p.y + lift, wz + pz, p.w, p.h, p.d, pry, col);
+      }
+      /* 医院中文招牌：跟随建筑朝向，贴在檐口/一层玻璃/右侧墙 */
+      if (b.type === 'hospital' && !dead) {
+        const sign = (key, lx, ly, lz, w, h, extra) => {
+          const px = lx * cs - lz * sn, pz = lx * sn + lz * cs;
+          _pushBox(signs[key], null, wx + px, ly, wz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
+        };
+        sign('hospName', 0, 0.93, 0.426, 0.5, 0.14);       // 医院（檐口红带）
+        sign('hospER', -0.18, 0.59, 0.426, 0.3, 0.085);    // 急诊 入口
+        sign('hospPharm', 0.24, 0.59, 0.426, 0.3, 0.085);  // 药房 窗口内
+        sign('hospSide', 0.437, 0.75, 0, 0.16, 0.42, Math.PI / 2);  // 健康社区（侧墙竖排）
       }
     }
 
@@ -995,6 +1088,8 @@ const World = {
     this._setInstances(this.meshes.cubeSolid, solidM, solidC, true);
     this._setInstances(this.meshes.cubeWin, winM, winC, true);
     this._setInstances(this.meshes.cubeNeon, neonM, neonC, true);
+    this._setInstances(this.meshes.cubeGlass, glassM, glassC, true);
+    for (const k in signs) this._setInstances(this.meshes[k], signs[k], null, true);
     /* GLB 实例差量同步 */
     this._syncGlbBuildings(glbDesired);
   },
