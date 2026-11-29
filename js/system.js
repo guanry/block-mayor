@@ -49,7 +49,7 @@ const TOOLS = {
   hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', sname: '医疗', footprint: footprint(4, 4, 1, 3), desc: '4×4 社区医院。覆盖半径内住宅获得医疗加成，抵御疫情', key: 'x' },
   police:    { id: 'police',    name: '警察局', shape: 'building', cost: 550,  upkeep: 26, radius: 13, service: 'safety', sname: '治安', footprint: footprint(2, 2, 1, 1), desc: '2×2 警局。降低犯罪，提升安全', key: 'c' },
   fire:      { id: 'fire',      name: '消防局', shape: 'building', cost: 600,  upkeep: 26, radius: 13, service: 'firecover', sname: '消防', footprint: footprint(2, 2, 1, 1), desc: '2×2 消防局。扑灭火灾、阻止蔓延。没它火会烧连营', key: 'v' },
-  park:      { id: 'park',      name: '公园',   shape: 'building', cost: 220,  upkeep: 6,  radius: 7,  service: 'leisure', sname: '休闲', desc: '提升周边休闲度与地价', key: 'b' },
+  park:      { id: 'park',      name: '公园',   shape: 'building', cost: 600,  upkeep: 14, radius: 9,  service: 'leisure', sname: '休闲', footprint: footprint(6, 6, 2, 5), desc: '6×6 圆形街心公园：花坛、树林与环步道，提升周边休闲度与地价', key: 'b' },
   plaza:     { id: 'plaza',     name: '中央广场', shape: 'building', cost: 900,  upkeep: 14, radius: 12, service: 'leisure', sname: '休闲', levelReq: 3, footprint: footprint(3, 3, 1, 2), desc: '3×3 喷泉广场，强力休闲+地价光环（Lv3 解锁）', key: 'g' },
   solar:     { id: 'solar',     name: '太阳能', shape: 'building', cost: 1600, upkeep: 22, power: 1800, levelReq: 4, desc: '清洁发电 1800，无污染不会故障（Lv4 解锁）', key: 'n' },
   landmark:  { id: 'landmark',  name: '观光塔', shape: 'building', cost: 2600, upkeep: 45, radius: 18, service: 'leisure', sname: '休闲', levelReq: 5, footprint: footprint(2, 2, 1, 1), desc: '2×2 城市地标：超大休闲覆盖，全体市民骄傲（Lv5 解锁）', key: 'm' },

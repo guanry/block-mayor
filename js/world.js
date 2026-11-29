@@ -797,6 +797,62 @@ const World = {
         { y: 0.13, w: 0.22, h: 0.05, d: 0.08, c: '#a87a50', x: -0.05, z: 0.34 },    // 长椅
       ];
     },
+    /* 6×6 圆形街心公园：环形步道 + 中心花坛 + 外围树林 */
+    park6x6() {
+      const p = [];
+      /* 圆形草坪：六条横带拼出近似圆盘 */
+      const bands = [[2.5, 3.0], [1.5, 4.6], [0.5, 5.5], [-0.5, 5.5], [-1.5, 4.6], [-2.5, 3.0]];
+      for (const [z, w] of bands) {
+        p.push({ y: 0.02, w: w + 0.1, h: 0.04, d: 1.02, z, c: '#4f9f4a' });
+        p.push({ y: 0.05, w, h: 0.08, d: 1.0, z, c: '#6fbf55' });
+      }
+      /* 环形步道：12 段沿切线铺装 */
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        p.push({
+          y: 0.10, w: 0.92, h: 0.03, d: 0.32, c: '#d8cfa8',
+          x: Math.sin(a) * 2.0, z: Math.cos(a) * 2.0, ry: a,
+        });
+      }
+      /* 正面入口步道（朝 +z，接道路） */
+      p.push({ y: 0.10, w: 0.56, h: 0.03, d: 0.86, c: '#d8cfa8', z: 2.5 });
+      /* 中心圆形花坛 */
+      for (const [z, w] of [[0.5, 1.5], [0, 1.9], [-0.5, 1.5]]) {
+        p.push({ y: 0.11, w, h: 0.08, d: 0.98, z, c: '#6b4f36' });
+      }
+      const bloom = ['#ff8fb0', '#ffe14f', '#ff9a30', '#c88fff', '#ffffff'];
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6, r = i % 2 ? 0.5 : 0.72;
+        const x = Math.sin(a) * r, z = Math.cos(a) * r;
+        p.push({ y: 0.21, w: 0.06, h: 0.12, d: 0.06, c: '#4f9f4a', x, z });
+        p.push({ y: 0.29, w: 0.15, h: 0.09, d: 0.15, c: bloom[i % bloom.length], x, z });
+        p.push({ y: 0.34, w: 0.05, h: 0.04, d: 0.05, c: '#fff2b0', x, z });
+      }
+      /* 中央高花簇 */
+      p.push({ y: 0.22, w: 0.24, h: 0.14, d: 0.24, c: '#4f9f4a' });
+      p.push({ y: 0.34, w: 0.32, h: 0.14, d: 0.32, c: '#ff6f9e' });
+      p.push({ y: 0.42, w: 0.12, h: 0.06, d: 0.12, c: '#ffe14f' });
+      /* 外围树林（正面入口留空） */
+      const grove = [['#5faf55', '#3f8f45'], ['#6fbf5f', '#4f9f4a'], ['#7cc96a', '#4a9f48']];
+      for (let i = 0; i < 11; i++) {
+        const a = (i + 0.5) * Math.PI * 2 / 11;
+        if (Math.cos(a) > 0.9) continue;
+        const x = Math.sin(a) * 2.4, z = Math.cos(a) * 2.4;
+        const s = 0.85 + (i % 3) * 0.12;
+        const [c1, c2] = grove[i % grove.length];
+        p.push({ y: 0.15 * s, w: 0.09, h: 0.26 * s, d: 0.09, c: '#7a5c3a', x, z });
+        p.push({ y: 0.34 * s, w: 0.36 * s, h: 0.24 * s, d: 0.36 * s, c: c1, x, z });
+        p.push({ y: 0.50 * s, w: 0.24 * s, h: 0.18 * s, d: 0.24 * s, c: c2, x, z });
+      }
+      /* 环道边的木长椅 */
+      for (const a of [Math.PI * 0.45, Math.PI * 1.05, Math.PI * 1.55]) {
+        p.push({
+          y: 0.14, w: 0.34, h: 0.06, d: 0.1, c: '#a87a50',
+          x: Math.sin(a) * 1.45, z: Math.cos(a) * 1.45, ry: a,
+        });
+      }
+      return p;
+    },
     solar() {
       return [
         { y: 0.03, w: 0.94, h: 0.06, d: 0.94, c: '#a8a29a' },

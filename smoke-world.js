@@ -67,7 +67,7 @@ const result = C(`(() => {
   const hallBld = city.tile(city.hall.x, city.hall.y).bld;
   if (!hallBld || !hallBld.foot) throw new Error('初始市政厅缺少 foot');
   /* 逐个放置全部多格公共设施 */
-  const tools = ['school','hospital','police','fire','plaza','landmark'];
+  const tools = ['school','hospital','police','fire','plaza','landmark','park'];
   const placed = [];
   for (const tool of tools) {
     const spot = city.tiles.find(t => !t.road && !t.bld && !t.hold && t.terrain === 0 && city.canPlace(tool, t.x, t.y).ok);

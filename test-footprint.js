@@ -48,6 +48,35 @@ const result = C(`(() => {
     const ok = rot === wantRot && onRoad === 0 && b.foot.length === 9;
     out.push(name + '侧路: rot=' + rot + '(期望' + wantRot + ') 占' + b.foot.length + '格 压路' + onRoad + ' ' + (ok ? '✓' : '✗'));
   }
+  /* 6×6 圆形公园：同样验证四向摆放、占满 36 格且不压路 */
+  for (const [dx, dy, name, wantRot] of dirs) {
+    const c = new City(1);
+    for (let y = 16; y < 40; y++) for (let x = 16; x < 40; x++) {
+      const t = c.tile(x, y);
+      t.terrain = 0; t.road = false; t.bridge = false; t.bld = null;
+      t.hold = false; t.partOf = null; t.zone = 0;
+    }
+    const ax = 28, ay = 28;
+    for (let k = -4; k <= 4; k++) {
+      const px = dy !== 0 ? ax + k : ax + dx;
+      const py = dx !== 0 ? ay + k : ay + dy;
+      const t = c.tile(px, py);
+      if (t) { t.road = true; t.terrain = 0; }
+    }
+    const chk = c.canPlace('park', ax, ay);
+    if (!chk.ok) { out.push('公园' + name + '侧路: 拒绝(' + chk.reason + ') ✗'); continue; }
+    c.money = 99999;
+    c.place('park', ax, ay, true);
+    const b = c.tile(ax, ay).bld;
+    const rot = b.rot || 0;
+    let onRoad = 0;
+    for (const [fx, fy] of b.foot) {
+      const t = c.tile(ax + fx, ay + fy);
+      if (t.road) onRoad++;
+    }
+    const ok = rot === wantRot && onRoad === 0 && b.foot.length === 36;
+    out.push('公园' + name + '侧路: rot=' + rot + '(期望' + wantRot + ') 占' + b.foot.length + '格 压路' + onRoad + ' ' + (ok ? '✓' : '✗'));
+  }
   return out.join('\\n');
 })()`);
 console.log(result);
