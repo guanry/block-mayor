@@ -254,13 +254,14 @@ const Main = {
     UI.showTooltip(this.city.tileInfo(t.x, t.y), px, py);
     if (!this.tool || this.tool === 'inspect') { this.clearOverlay(); return; }
     const T = TOOLS[this.tool];
-    const okList = [], badList = [];
+    const okList = [], badList = [], fillList = [];
     if (T.radius) {
-      /* 服务建筑：显示覆盖圈 */
+      /* 服务建筑：显示覆盖圈（边缘亮线 + 内部淡填充） */
       const R = T.radius;
       for (let y = Math.max(0, t.y - R); y <= Math.min(MAP_H - 1, t.y + R); y++) {
         for (let x = Math.max(0, t.x - R); x <= Math.min(MAP_W - 1, t.x + R); x++) {
           const d = Math.hypot(x - t.x, y - t.y);
+          if (d <= R) fillList.push([x, y]);
           if (Math.abs(d - R) < 0.55) okList.push([x, y]);
         }
       }
@@ -268,9 +269,9 @@ const Main = {
     } else {
       (this.city.canPlace(this.tool, t.x, t.y).ok ? okList : badList).push([t.x, t.y]);
     }
-    World.syncOverlay(okList, badList);
+    World.syncOverlay(okList, badList, fillList);
   },
-  clearOverlay() { World.syncOverlay([], []); },
+  clearOverlay() { World.syncOverlay([], [], []); },
 
   /* ============================================================
    * 主循环

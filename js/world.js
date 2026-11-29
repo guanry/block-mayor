@@ -185,6 +185,17 @@ const World = {
       q.thinInstanceCount = 0;
       this.meshes[key] = q;
     }
+    /* 覆盖范围填充（很淡的一层，配合边缘圈看清服务半径） */
+    const fillQ = BABYLON.MeshBuilder.CreateBox('overlayFill', { width: 0.94, height: 0.02, depth: 0.94 }, scene);
+    const fillM = new BABYLON.StandardMaterial('overlayFillMat', scene);
+    fillM.diffuseColor = BABYLON.Color3.FromHexString('#5aff7a');
+    fillM.alpha = 0.06; fillM.specularColor = new BABYLON.Color3(0, 0, 0);
+    fillM.emissiveColor = BABYLON.Color3.FromHexString('#5aff7a').scale(0.3);
+    fillQ.material = fillM;
+    fillQ.isPickable = false; fillQ.alwaysSelectAsActiveMesh = true; fillQ.doNotSyncBoundingInfo = true; fillQ.freezeWorldMatrix();
+    fillQ.thinInstanceCount = 0;
+    this.meshes.overlayFill = fillQ;
+
     /* 新建建筑闪光（金色薄平面，短暂显示建造落点） */
     const fq = BABYLON.MeshBuilder.CreateBox('flash', { width: 0.96, height: 0.1, depth: 0.96 }, scene);
     const fm = new BABYLON.StandardMaterial('flashMat', scene);
@@ -1357,7 +1368,7 @@ const World = {
   /* ============================================================
    * 悬停/拖画覆盖预览（垂直光柱）
    * ============================================================ */
-  syncOverlay(okList, badList) {
+  syncOverlay(okList, badList, fillList) {
     const put = (mesh, list) => {
       const mats = [];
       for (const [gx, gy] of list) {
@@ -1371,6 +1382,7 @@ const World = {
     };
     put(this.meshes.overlayOk, okList || []);
     put(this.meshes.overlayBad, badList || []);
+    put(this.meshes.overlayFill, fillList || []);
   },
 
   /* 新建闪光：bad=true 时闪红色（非法落点提示） */
