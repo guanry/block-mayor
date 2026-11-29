@@ -126,10 +126,13 @@ class City {
     this.hall = { x: hx, y: hy };
     const hb = this.makeBld('hall', 0, 0);
     this.tile(hx, hy).bld = hb;
-    /* 起始道路：从市政厅门前经过（市政厅占路北侧一格，不再骑在路面上） */
+    /* 起始道路：从市政厅门前经过（市政厅占路北侧一格）。
+       遇水直接架桥——否则初始路会被河/湖截成几段，新手开局永远有一半城区断水断电 */
     for (let dx = -6; dx <= 6; dx++) {
       const t = this.tile(hx + dx, hy + 1);
-      if (t && t.terrain !== T_WATER) { t.road = true; t.terrain = T_GRASS; }
+      if (!t) continue;
+      if (t.terrain === T_WATER) { t.road = true; t.bridge = true; }
+      else { t.road = true; t.terrain = T_GRASS; }
     }
   }
 
@@ -726,7 +729,7 @@ class City {
     if (plants.length && this.rng() < DISASTER.outageChance) {
       const p = plants[Math.floor(this.rng() * plants.length)];
       p.offline = DISASTER.outageMonths[0] + Math.floor(this.rng() * (DISASTER.outageMonths[1] - DISASTER.outageMonths[0] + 1));
-      this.msg('⚡', '一座火电厂发生故障，将停电数月！', 'bad');
+      this.msg('⚡', '一座火电厂发生故障，将停电数月！建风电塔可作备用电源', 'bad');
     }
     for (const t of this.tiles) if (t.bld && t.bld.offline > 0) t.bld.offline--;
     /* 疫情 */
@@ -761,7 +764,7 @@ class City {
         const t = pool[Math.floor(this.rng() * pool.length)];
         t.bld.onFire = true; t.bld.burn = 0; t.bld.spread = false;
         this.burning.add(t.i);
-        this.msg('🔥', '火灾！' + this.bldName(t.bld) + '着火了，没有消防覆盖将蔓延', 'bad');
+        this.msg('🔥', '火灾！' + this.bldName(t.bld) + '着火了，尽快建消防局阻止蔓延', 'bad');
       }
     }
     this.extinguishPass();

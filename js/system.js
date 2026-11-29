@@ -9,7 +9,7 @@
 const MAP_W = 64;
 const MAP_H = 64;
 const TILE_COUNT = MAP_W * MAP_H;
-const START_MONEY = 20000;
+const START_MONEY = 22000;
 
 /* ---------- 地形类型 ---------- */
 const T_GRASS = 0, T_WATER = 1, T_TREE = 2;
@@ -120,14 +120,14 @@ const PENALTY = {
 
 /* ---------- 灾害 ---------- */
 const DISASTER = {
-  fireChance: 0.07,           // 每月基础起火概率（有建筑时）
+  fireChance: 0.03,           // 每月基础起火概率（有建筑时）
   fireIndustryMul: 2.2,       // 工业楼起火权重倍数
-  fireSpread: 0.45,           // 无消防覆盖时向邻楼蔓延概率/月
-  fireBurnMonths: 2,          // 烧毁成废墟所需月数
+  fireSpread: 0.28,           // 无消防覆盖时向邻楼蔓延概率/月
+  fireBurnMonths: 3,          // 烧毁成废墟所需月数（留出建消防局的反应时间）
   extinguishCovered: 0.8,     // 有消防覆盖时当月扑灭概率
-  outageChance: 0.05,         // 电厂故障概率
-  outageMonths: [2, 4],
-  outbreakChance: 0.05,       // 疫情概率（医疗覆盖<0.35 且人口>300 才可能）
+  outageChance: 0.03,         // 电厂故障概率
+  outageMonths: [1, 2],       // 故障持续 1~2 个月
+  outbreakChance: 0.03,       // 疫情概率（医疗覆盖<0.35 且人口>300 才可能）
   outbreakMonths: [2, 3],
 };
 
