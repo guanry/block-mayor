@@ -5,6 +5,10 @@
  * ============================================================ */
 'use strict';
 
+/* 医院整体高度倍率：社区医院两层约 20 米（对照摩天楼主塔 2.4 格）
+   原型部件与中文招牌统一按此缩放，保证建筑与牌匾同步长高 */
+const HOSP_H = 1.42;
+
 const World = {
   engine: null, scene: null, camera: null, canvas: null,
   sun: null, hemi: null,
@@ -1037,6 +1041,8 @@ const World = {
         { y: 1.55, w: 0.26, h: 0.12, d: 0.26, c: '#8a8f96', x: 1.4, z: -1.2 },   // 屋顶设备
       ];
       for (let i = -2; i <= 2; i++) p.push({ y: 1.03, w: 0.07, h: 0.74, d: 0.07, c: brick2, x: i * 0.66, z: 1.865 }); // 竖窗框
+      /* 整体拔高：y 中心与 h 高度同步乘倍率，x/z 水平占地不变 */
+      for (const q of p) { q.y *= HOSP_H; q.h *= HOSP_H; }
       return p;
     },
     police2x2() {
@@ -1353,11 +1359,11 @@ const World = {
           this._pushBox(signs[key], null, ox + px, ly + lift, oz + pz, w, h, 0.05, (extra || 0) + yaw, '#ffffff');
         };
         if (b.type === 'hospital') {
-          /* 新院楼前脸在本地 z≈1.84：牌匾贴 1.91；大牌匾随二层抬高到檐口下砖带，小牌在一层石带 */
-          sign('hospName', 0, 1.38, hd - 0.09, Math.min(1.7, fpW * 0.44), 0.15);
-          sign('hospER', -hw * 0.47, 0.58, hd - 0.09, Math.min(0.9, fpW * 0.23), 0.12);
-          sign('hospPharm', hw * 0.47, 0.58, hd - 0.09, Math.min(0.95, fpW * 0.24), 0.12);
-          sign('hospSide', hw - 0.09, 1.05, 0, Math.min(0.28, fpH * 0.16), Math.min(0.84, fpH * 0.5), Math.PI / 2);
+          /* 牌匾随建筑整体高度倍率抬升（HOSP_H），前脸 z 不变 */
+          sign('hospName', 0, 1.38 * HOSP_H, hd - 0.09, Math.min(1.7, fpW * 0.44), 0.15);
+          sign('hospER', -hw * 0.47, 0.58 * HOSP_H, hd - 0.09, Math.min(0.9, fpW * 0.23), 0.12);
+          sign('hospPharm', hw * 0.47, 0.58 * HOSP_H, hd - 0.09, Math.min(0.95, fpW * 0.24), 0.12);
+          sign('hospSide', hw - 0.09, 1.05 * HOSP_H, 0, Math.min(0.28, fpH * 0.16), Math.min(0.84, fpH * 0.5) * HOSP_H, Math.PI / 2);
         } else {
           sign('hallName', 0, 0.6, hd - 0.02, Math.min(0.9, fpW * 0.3), 0.14);
         }
