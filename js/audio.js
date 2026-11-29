@@ -112,6 +112,77 @@ const AudioSys = {
     return buf;
   },
 
+  /* 噪声缓冲：pink = 风，brown = 水 */
+  _noiseBuf(dur, type) {
+    const sr = this.ctx.sampleRate, len = Math.floor(sr * dur);
+    const buf = this.ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        if (type === 'pink') {
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+          b6 = white * 0.115926;
+        } else {
+          b0 = (b0 + 0.02 * white) / 1.02;
+          d[i] = b0 * 3.5;
+        }
+      }
+    }
+    return buf;
+  },
+
+  /* 环境层：极轻的风 + 远处水声，缓慢起伏 */
+  _startAmbience() {
+    if (this.ambBus) { this.ambBus.gain.value = 0.45; return; }
+    const bus = this.ctx.createGain();
+    bus.gain.value = 0.45;
+    bus.connect(this.master);
+    this.ambBus = bus;
+
+    /* 风：粉红噪声 → 低通，两个慢 LFO 分别摆音量和滤波频率 */
+    const wind = this.ctx.createBufferSource();
+    wind.buffer = this._noiseBuf(6, 'pink'); wind.loop = true;
+    const windLP = this.ctx.createBiquadFilter();
+    windLP.type = 'lowpass'; windLP.frequency.value = 520; windLP.Q.value = 0.3;
+    const windG = this.ctx.createGain(); windG.gain.value = 0.055;
+    const lfoW = this.ctx.createOscillator(); lfoW.frequency.value = 0.06;
+    const lfoWA = this.ctx.createGain(); lfoWA.gain.value = 0.026;
+    const lfoWF = this.ctx.createGain(); lfoWF.gain.value = 220;
+    lfoW.connect(lfoWA); lfoWA.connect(windG.gain);
+    lfoW.connect(lfoWF); lfoWF.connect(windLP.frequency);
+    wind.connect(windLP); windLP.connect(windG); windG.connect(bus);
+
+    /* 水：棕噪声 → 带通，更慢的起伏 */
+    const water = this.ctx.createBufferSource();
+    water.buffer = this._noiseBuf(6, 'brown'); water.loop = true;
+    const waterBP = this.ctx.createBiquadFilter();
+    waterBP.type = 'bandpass'; waterBP.frequency.value = 760; waterBP.Q.value = 0.7;
+    const waterG = this.ctx.createGain(); waterG.gain.value = 0.024;
+    const lfoR = this.ctx.createOscillator(); lfoR.frequency.value = 0.045;
+    const lfoRA = this.ctx.createGain(); lfoRA.gain.value = 0.011;
+    lfoR.connect(lfoRA); lfoRA.connect(waterG.gain);
+    water.connect(waterBP); waterBP.connect(waterG); waterG.connect(bus);
+
+    wind.start(); lfoW.start(); water.start(); lfoR.start();
+    this._ambNodes = [wind, lfoW, water, lfoR];
+  },
+
+  _stopAmbience() {
+    if (this._ambNodes) {
+      for (const n of this._ambNodes) { try { n.stop(); } catch (e) {} }
+      this._ambNodes = null;
+    }
+    if (this.ambBus) { try { this.ambBus.disconnect(); } catch (e) {} this.ambBus = null; }
+  },
+
   startMusic() {
     if (!this.ctx || this.musicOn) return;
     this.musicOn = true;
@@ -133,6 +204,7 @@ const AudioSys = {
     } else {
       this.musicBus.gain.value = this.muted ? 0 : 0.22;
     }
+    this._startAmbience();
     const now = this.ctx.currentTime;
     this._nextChord = now + 0.2;
     this._nextNote = now + 1.6;
@@ -145,6 +217,7 @@ const AudioSys = {
     this.musicOn = false;
     if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
     if (this.musicBus) this.musicBus.gain.value = 0;
+    this._stopAmbience();
   },
 
   _musicTick() {
