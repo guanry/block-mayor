@@ -11,14 +11,14 @@
  */
 const MODEL_MANIFEST = {
   buildings: {
-    R1: { url: 'models/buildings/poly/R1.glb', h: 0.55 },
-    R2: { url: 'models/buildings/poly/R2.glb', h: 1.0 },
-    R3: { url: 'models/buildings/poly/R3.glb', h: 1.6 },
-    R4: { url: 'models/buildings/poly/R4.glb', h: 2.6 },
-    C1: { url: 'models/buildings/poly/C1.glb', h: 0.6 },
-    C2: { url: 'models/buildings/poly/C2.glb', h: 1.0 },
-    C3: { url: 'models/buildings/poly/C3.glb', h: 1.5 },
-    C4: { url: 'models/buildings/poly/C4.glb', h: 2.6 },
+    R1: { url: 'models/buildings/city/R1.glb', h: 0.55 },
+    R2: { url: 'models/buildings/city/R2.glb', h: 0.95 },
+    R3: { url: 'models/buildings/city/R3.glb', h: 1.5 },
+    R4: { url: 'models/buildings/city/R4.glb', h: 2.6 },
+    C1: { url: 'models/buildings/city/C1.glb', h: 0.6 },
+    C2: { url: 'models/buildings/city/C2.glb', h: 1.0 },
+    C3: { url: 'models/buildings/city/C3.glb', h: 1.6 },
+    C4: { url: 'models/buildings/city/C4.glb', h: 2.7 },
     I1: { url: 'models/buildings/industrial/I1.glb', h: 0.55 },
     I2: { url: 'models/buildings/industrial/I2.glb', h: 0.8 },
     I3: { url: 'models/buildings/industrial/I3.glb', h: 1.05 },
