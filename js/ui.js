@@ -25,6 +25,8 @@ const UI = {
       minimap: $('minimap'), tooltip: $('tooltip'),
       panelBudget: $('panelBudget'), panelStats: $('panelStats'), panelAch: $('panelAch'),
       achGrid: $('achGrid'),
+      btnCatalog: $('btnCatalog'), modalCatalog: $('modalCatalog'),
+      catalogGrid: $('catalogGrid'), btnCatalogClose: $('btnCatalogClose'),
       taxSlider: $('taxSlider'), taxLabel: $('taxLabel'),
       toasts: $('toasts'),
       modalStart: $('modalStart'), modalHelp: $('modalHelp'),
@@ -38,8 +40,177 @@ const UI = {
     this.mmCtx = this.els.minimap.getContext('2d');
     this.buildToolbar();
     this.buildAchievements();
+    this.buildCatalog();
     this.bindTop();
     return this;
+  },
+
+  /* ---------- 建筑图鉴 ---------- */
+  /* 等距体素渲染：把 World.previewParts 的部件画进 2D canvas。
+     部件坐标以占地中心为原点、y 为中心高度，按 x+z 深度排序后 painter 绘制。 */
+  _drawVoxel(canvas, preview, toolId) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const parts = preview.parts;
+    if (!parts || !parts.length) return;
+    /* 找包围盒（等距投影后的平面范围） */
+    let maxY = 0;
+    for (const p of parts) maxY = Math.max(maxY, (p.y || 0) + (p.h || 0) / 2);
+    const spanX = preview.fw || 1, spanZ = preview.fh || 1;
+    /* 等距基向量：x→(+1,+0.5)，z→(-1,+0.5)，y→(0,-1) */
+    const iso = (x, y, z) => ({ x: (x - z) * 0.866, y: (x + z) * 0.5 - y });
+    /* 计算投影包围盒 */
+    let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+    for (const p of parts) {
+      const hw = (p.w || 0.1) / 2, hd = (p.d || 0.1) / 2, hh = (p.h || 0.1) / 2;
+      const px = p.x || 0, py = p.y || 0, pz = p.z || 0;
+      for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) for (const dy of [-hh, hh]) {
+        const q = iso(px + dx, py + dy, pz + dz);
+        if (q.x < bx0) bx0 = q.x; if (q.x > bx1) bx1 = q.x;
+        if (q.y < by0) by0 = q.y; if (q.y > by1) by1 = q.y;
+      }
+    }
+    const pad = 8;
+    const bw = bx1 - bx0 || 1, bh = by1 - by0 || 1;
+    const scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
+    const ox = W / 2 - (bx0 + bx1) / 2 * scale;
+    const oy = H / 2 - (by0 + by1) / 2 * scale;
+    const P = (x, y, z) => { const q = iso(x, y, z); return [ox + q.x * scale, oy + q.y * scale]; };
+    /* 颜色明暗 */
+    const shade = (hex, f) => {
+      const m = /^#([0-9a-f]{6})$/i.exec(hex || '#888888');
+      if (!m) return hex;
+      const v = parseInt(m[1], 16);
+      const r = Math.min(255, Math.round(((v >> 16) & 255) * f));
+      const g = Math.min(255, Math.round(((v >> 8) & 255) * f));
+      const b = Math.min(255, Math.round((v & 255) * f));
+      return `rgb(${r},${g},${b})`;
+    };
+    /* 按深度排序（远 → 近）：x+z 小者先画；再按 y 低者先画 */
+    const sorted = parts.slice().sort((a, b) => ((a.x || 0) + (a.z || 0) + (a.y || 0) * 0.01) - ((b.x || 0) + (b.z || 0) + (b.y || 0) * 0.01));
+    const face = (pts, fill) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+    };
+    for (const p of sorted) {
+      const hw = (p.w || 0.1) / 2, hd = (p.d || 0.1) / 2, hh = (p.h || 0.1) / 2;
+      const px = p.x || 0, py = p.y || 0, pz = p.z || 0;
+      const x0 = px - hw, x1 = px + hw, y0 = py - hh, y1 = py + hh, z0 = pz - hd, z1 = pz + hd;
+      const col = p.c || '#888888';
+      const bright = p.glass ? 1.25 : p.neon ? 1.3 : p.win ? 1.15 : 1;
+      /* 右侧面 (x+)：暗；左侧面 (z+)：中；顶面：亮 */
+      face([P(x1, y0, z0), P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0)], shade(col, 0.62 * bright));
+      face([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], shade(col, 0.82 * bright));
+      face([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], shade(col, 1.06 * bright));
+      if (p.win || p.glass || p.neon) {
+        /* 正面板上的高光窗格 */
+        ctx.globalAlpha = p.glass ? 0.5 : 0.35;
+        face([P(x0 + hw * 0.3, y0 + hh * 0.4, z1 + 0.001), P(x1 - hw * 0.3, y0 + hh * 0.4, z1 + 0.001),
+              P(x1 - hw * 0.3, y1 - hh * 0.3, z1 + 0.001), P(x0 + hw * 0.3, y1 - hh * 0.3, z1 + 0.001)],
+             p.neon ? '#fff8c0' : p.glass ? '#dff4ff' : '#bfe4ff');
+        ctx.globalAlpha = 1;
+      }
+    }
+    /* 地面投影阴影线 */
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
+    const g = (x, z) => P(x, 0, z);
+    ctx.beginPath();
+    const hw = spanX / 2, hd = spanZ / 2;
+    let q = g(-hw, -hd); ctx.moveTo(q[0], q[1]);
+    q = g(hw, -hd); ctx.lineTo(q[0], q[1]);
+    q = g(hw, hd); ctx.lineTo(q[0], q[1]);
+    q = g(-hw, hd); ctx.lineTo(q[0], q[1]);
+    ctx.closePath(); ctx.stroke();
+  },
+
+  buildCatalog() {
+    const grid = this.els.catalogGrid;
+    grid.innerHTML = '';
+    const icons = {
+      inspect: '👁️', road: '🛣️', bridge: '🌉', bulldoze: '💥',
+      zoneR: '🏘️', zoneC: '🏬', zoneI: '🏭',
+    };
+    for (const g of TOOL_GROUPS) {
+      const head = document.createElement('div');
+      head.className = 'catGroup'; head.textContent = g.name;
+      grid.appendChild(head);
+      for (const id of g.ids) {
+        const T = TOOLS[id];
+        const card = document.createElement('div');
+        card.className = 'catCard';
+        card.dataset.id = id;
+        const locked = T.levelReq && T.levelReq > 1;
+        if (locked) card.classList.add('locked');
+        const cv = document.createElement('canvas');
+        cv.width = 200; cv.height = 150;
+        card.appendChild(cv);
+        const nm = document.createElement('div');
+        nm.className = 'catName'; nm.textContent = T.name; card.appendChild(nm);
+        const cs = document.createElement('div');
+        cs.className = 'catCost';
+        cs.textContent = T.shape === 'inspect' ? '免费' : `¥${T.cost}${T.shape === 'building' ? '' : '/格'}`;
+        card.appendChild(cs);
+        const sz = document.createElement('div');
+        sz.className = 'catSize';
+        let sizeTxt = '';
+        if (T.footprint && T.footprint.length > 1) {
+          let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+          for (const [fx, fy] of T.footprint) {
+            if (fx < mnx) mnx = fx; if (fx > mxx) mxx = fx;
+            if (fy < mny) mny = fy; if (fy > mxy) mxy = fy;
+          }
+          sizeTxt = `占地 ${mxx - mnx + 1}×${mxy - mny + 1}`;
+        } else if (T.shape === 'zone' || T.shape === 'road') sizeTxt = '按格拖画';
+        else if (T.shape !== 'inspect') sizeTxt = '占地 1×1';
+        sz.textContent = sizeTxt; card.appendChild(sz);
+        card.title = T.desc || '';
+        if (locked) {
+          const lk = document.createElement('div');
+          lk.className = 'catLock'; lk.textContent = `🔒Lv${T.levelReq}`; card.appendChild(lk);
+        }
+        card.addEventListener('click', () => {
+          if (locked && Main.city.level < T.levelReq) {
+            UI.toast(`🔒 ${T.name} 需城市 Lv${T.levelReq} 解锁`, 'bad'); return;
+          }
+          Main.selectTool(id);
+          AudioSys.play('click');
+          this.els.modalCatalog.style.display = 'none';
+        });
+        grid.appendChild(card);
+        /* 渲染缩略图（等距体素；工具型用大图标） */
+        const preview = World.previewParts(id);
+        if (preview && preview.parts && preview.parts.length) {
+          this._drawVoxel(cv, preview, id);
+        } else {
+          ctxText(cv, icons[id] || '▪');
+        }
+      }
+    }
+    function ctxText(canvas, ch) {
+      const c = canvas.getContext('2d');
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.font = '64px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(ch, canvas.width / 2, canvas.height / 2);
+    }
+    this.catalogReady = true;
+  },
+
+  toggleCatalog() {
+    const m = this.els.modalCatalog;
+    m.style.display = m.style.display === 'none' ? 'flex' : 'none';
+    if (m.style.display === 'flex') {
+      /* 刷新锁定状态与当前工具高亮 */
+      for (const card of this.els.catalogGrid.querySelectorAll('.catCard')) {
+        const T = TOOLS[card.dataset.id];
+        const locked = T.levelReq && T.levelReq > 1 && Main.city.level < T.levelReq;
+        card.classList.toggle('locked', !!locked);
+        card.classList.toggle('active', Main.tool === card.dataset.id);
+      }
+    }
   },
 
   /* ---------- 工具栏 ---------- */
@@ -136,6 +307,8 @@ const UI = {
     e.btnBudget.addEventListener('click', () => { AudioSys.play('click'); this.togglePanel(e.panelBudget); });
     e.btnStats.addEventListener('click', () => { AudioSys.play('click'); this.togglePanel(e.panelStats); });
     e.btnAch.addEventListener('click', () => { AudioSys.play('click'); this.togglePanel(e.panelAch); this.refreshAchievements(); });
+    e.btnCatalog.addEventListener('click', () => { AudioSys.play('click'); this.toggleCatalog(); });
+    e.btnCatalogClose.addEventListener('click', () => { AudioSys.play('click'); e.modalCatalog.style.display = 'none'; });
     e.btnHelp.addEventListener('click', () => { AudioSys.play('click'); e.modalHelp.style.display = 'flex'; });
     e.btnHelpClose.addEventListener('click', () => e.modalHelp.style.display = 'none');
     e.btnMute.addEventListener('click', () => {

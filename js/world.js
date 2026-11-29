@@ -1049,6 +1049,39 @@ const World = {
         { y: 0.62, w: 0.16, h: 0.1, d: 0.02, c: '#d94f4f', x: -0.64, z: 0.72 },
       ];
     },
+    /* 机场（4 格横向，坐标以占地中心为原点） */
+    airport() {
+      const p = [
+        { y: 0.05, w: 3.9, h: 0.06, d: 0.58, c: '#4a4f57' },                  // 跑道
+        { y: 0.085, w: 0.02, h: 0.01, d: 0.6, c: '#e8e8e8' },
+      ];
+      for (let i = -1; i <= 1; i++) p.push({ y: 0.086, w: 0.3, h: 0.01, d: 0.05, c: '#e8e8e8', x: i * 1.1 });
+      p.push({ y: 0.28, w: 0.9, h: 0.44, d: 0.5, c: '#b8c4d0', x: -1.25, z: 0.62 });   // 航站楼
+      p.push({ y: 0.53, w: 1.0, h: 0.08, d: 0.6, c: '#7f9ac4', x: -1.25, z: 0.62 });
+      p.push({ y: 0.3, w: 0.42, h: 0.22, d: 0.05, c: '#a8d4e4', glass: true, x: -1.25, z: 0.88 });
+      p.push({ y: 0.48, w: 0.12, h: 0.86, d: 0.12, c: '#d8d8d8', x: -1.55, z: -0.42 }); // 塔台
+      p.push({ y: 0.96, w: 0.32, h: 0.18, d: 0.32, c: '#4f8fd9', x: -1.55, z: -0.42, win: true });
+      p.push({ y: 1.08, w: 0.06, h: 0.12, d: 0.06, c: '#ff4f4f', neon: true, x: -1.55, z: -0.42 });
+      p.push({ y: 0.13, w: 0.5, h: 0.1, d: 0.16, c: '#f2f2ee', x: 0.85, z: 0.02 });     // 客机
+      p.push({ y: 0.13, w: 0.16, h: 0.08, d: 0.44, c: '#f2f2ee', x: 0.85, z: 0.02 });
+      p.push({ y: 0.19, w: 0.12, h: 0.06, d: 0.1, c: '#4f8fd9', x: 0.95, z: 0.02, win: true });
+      return p;
+    },
+    spaceport() {
+      return [
+        { y: 0.03, w: 0.94, h: 0.06, d: 0.94, c: '#6f7784' },
+        { y: 0.12, w: 0.64, h: 0.12, d: 0.64, c: '#3f4652' },                 // 发射台
+        { y: 0.2, w: 0.1, h: 0.14, d: 0.1, c: '#8a8f96', x: -0.32, z: -0.32 },
+        { y: 0.2, w: 0.1, h: 0.14, d: 0.1, c: '#8a8f96', x: 0.32, z: -0.32 },
+        { y: 0.2, w: 0.1, h: 0.14, d: 0.1, c: '#8a8f96', x: -0.32, z: 0.32 },
+        { y: 0.2, w: 0.1, h: 0.14, d: 0.1, c: '#8a8f96', x: 0.32, z: 0.32 },
+        { y: 0.62, w: 0.18, h: 0.78, d: 0.18, c: '#e8eaee' },                 // 火箭
+        { y: 1.04, w: 0.12, h: 0.16, d: 0.12, c: '#d94f4f' },
+        { y: 0.32, w: 0.24, h: 0.08, d: 0.24, c: '#c45448' },
+        { y: 0.46, w: 0.06, h: 0.3, d: 0.06, c: '#8a8f96', x: -0.26 },
+        { y: 0.46, w: 0.06, h: 0.3, d: 0.06, c: '#8a8f96', x: 0.26 },
+      ];
+    },
   },
 
   /* ---------- 方块 → 实例缓冲 ---------- */
@@ -1414,6 +1447,33 @@ const World = {
       parts.push({ y: 0.34, w: 0.2, h: 0.16, d: 0.06, c: '#ffcf5e', neon: true, x: -0.36, z: 0.38 });
     }
     return parts;
+  },
+
+  /* 建筑图鉴：取某工具的体素部件（不依赖真实地块，坐标以占地中心为原点）
+     返回 { parts, w, h, fw, fh }，fw/fh 为占地格数 */
+  previewParts(toolId) {
+    const T = TOOLS[toolId];
+    if (!T) return null;
+    let type = toolId, level = 1, zone = 0, foot = null;
+    if (T.shape === 'zone') {
+      type = T.zone === 1 ? 'house' : T.zone === 2 ? 'shop' : 'factory';
+      level = 2;   // 图鉴展示成熟形态
+    } else if (T.shape === 'building') {
+      level = 2;
+      if (T.footprint && T.footprint.length > 1) foot = T.footprint;
+    } else return null;   // 道路/桥梁/推土机/浏览不用体素图
+    let fw = 1, fh = 1;
+    if (foot) {
+      let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+      for (const [fx, fy] of foot) {
+        if (fx < mnx) mnx = fx; if (fx > mxx) mxx = fx;
+        if (fy < mny) mny = fy; if (fy > mxy) mxy = fy;
+      }
+      fw = mxx - mnx + 1; fh = mxy - mny + 1;
+    }
+    const b = { type, level, zone: T.zone || 0, variant: 133, foot, abandoned: false, onFire: false };
+    const fakeT = { x: 0, y: 0, bld: b, road: false, tile: () => null };
+    return { parts: this._bldParts(fakeT, b), w: fw, h: fh, fw, fh };
   },
 
   /* ============================================================

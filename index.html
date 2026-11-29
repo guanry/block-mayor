@@ -333,6 +333,30 @@
   }
   .toast { border-width: 2px; border-left-width: 4px; }
   #fps, #assetChip { text-shadow: 1px 1px 0 rgba(0,0,0,.9); }
+
+  /* ---------- 建筑图鉴 ---------- */
+  #catalogModal { width: 940px; max-width: 96vw; max-height: 90vh; padding: 18px 22px 14px; display: flex; flex-direction: column; }
+  #catalogGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; overflow-y: auto; padding: 4px 6px 6px 2px; }
+  #catalogGrid::-webkit-scrollbar { width: 10px; }
+  #catalogGrid::-webkit-scrollbar-track { background: #1a1a1a; }
+  #catalogGrid::-webkit-scrollbar-thumb { background: #5a5a5a; border: 2px solid #131313; }
+  .catCard {
+    background: #232323; border: 2px solid #131313; border-radius: 0;
+    box-shadow: inset 2px 2px 0 #4a4a4a, inset -2px -2px 0 #101010;
+    padding: 6px 6px 8px; cursor: pointer; text-align: center; transition: background .1s;
+    position: relative;
+  }
+  .catCard:hover { background: #333; box-shadow: inset 2px 2px 0 #6a6a6a, inset -2px -2px 0 #101010; }
+  .catCard.active { border-color: #131313; box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
+  .catCard.locked { opacity: .5; }
+  .catCard canvas { display: block; width: 100%; height: 96px; image-rendering: pixelated; }
+  .catCard .catName { font-size: var(--fs-base); font-weight: 700; margin-top: 3px; text-shadow: 1px 1px 0 #000; }
+  .catCard .catCost { font-size: var(--fs-xs); color: var(--gold); margin-top: 1px; }
+  .catCard .catSize { font-size: var(--fs-xs); color: var(--text-mute); }
+  .catCard .catLock { position: absolute; top: 4px; right: 4px; font-size: 11px; background: #1a1a1a; padding: 1px 4px; border: 1px solid #555; }
+  .catGroup { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--gold); letter-spacing: 2px; text-shadow: 1px 1px 0 #000;
+    border-bottom: 1px solid #4a4a4a; padding: 6px 0 3px; margin-top: 2px; }
+  #catalogModal .closeRow button { min-width: 120px; }
 </style>
 </head>
 <body>
@@ -380,6 +404,7 @@
     <button id="btnBudget" title="市政预算">💰</button>
     <button id="btnStats" title="城市统计">📊</button>
     <button id="btnAch" title="成就与目标">🏆</button>
+    <button id="btnCatalog" title="建筑图鉴 (P)">📖</button>
     <button id="btnHelp" title="操作说明">❔</button>
     <button id="btnMute" title="声音开关">🔊</button>
   </div>
@@ -498,8 +523,18 @@
   </div>
 </div>
 
+<!-- 建筑图鉴 -->
+<div class="modalWrap" id="modalCatalog" style="display:none">
+  <div class="modal card" id="catalogModal">
+    <h1 style="font-size:20px">📖 建筑图鉴</h1>
+    <p class="sub" style="margin-bottom:10px">全部可建造设施 · 点击卡片选中建造</p>
+    <div id="catalogGrid"></div>
+    <div class="closeRow"><button id="btnCatalogClose">关闭 (P)</button></div>
+  </div>
+</div>
+
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=46"></script>
+<script src="js/lib/babylonjs.loaders.min.js?v=47"></script>
 <script>
   if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
@@ -511,14 +546,14 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=46"></script>
-<script src="js/audio.js?v=46"></script>
-<script src="js/city.js?v=46"></script>
-<script src="js/traffic.js?v=46"></script>
-<script src="js/models.js?v=46"></script>
-<script src="js/world.js?v=46"></script>
-<script src="js/fx.js?v=46"></script>
-<script src="js/ui.js?v=46"></script>
-<script src="js/main.js?v=46"></script>
+<script src="js/system.js?v=47"></script>
+<script src="js/audio.js?v=47"></script>
+<script src="js/city.js?v=47"></script>
+<script src="js/traffic.js?v=47"></script>
+<script src="js/models.js?v=47"></script>
+<script src="js/world.js?v=47"></script>
+<script src="js/fx.js?v=47"></script>
+<script src="js/ui.js?v=47"></script>
+<script src="js/main.js?v=47"></script>
 </body>
 </html>
