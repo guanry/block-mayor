@@ -94,8 +94,9 @@ const FX = {
   },
 
   /* 火电厂烟囱持续冒烟（故障中不冒） */
-  coalSmoke(city, dt) {
-    for (const t of city.tiles) {
+  /* 火电厂列表由 World.syncCity 维护（城市变化时才重扫），这里每帧只遍历几座电厂 */
+  coalSmoke(dt) {
+    for (const t of World._coalPlants || []) {
       const b = t.bld;
       if (!b || b.type !== 'power_coal' || b.offline > 0) continue;
       if (Math.random() < dt * 2.6) {

@@ -4,13 +4,17 @@
  * ============================================================ */
 'use strict';
 
+const SAVE_KEY = 'blockmayor.save', SAVE_META_KEY = 'blockmayor.saveMeta', SAVE_FLAG = 'blockmayor.loadOnBoot';
+
 const Main = {
   city: null, traffic: null,
   started: false, speed: 1,
-  monthProgress: 0.30,          // 0..1，一昼夜=一月
+  monthProgress: 0.30,          // 0..1，月结算进度（MONTH_SECONDS）
+  dayProgress: 0.30,            // 0..1，昼夜循环相位（0.25=正午，与月份无关；dayLen 秒一圈）
   tool: null,
-  heatView: false,
+  view: null,                  // 覆盖视图：null/traffic/power/water/value/pollution
   cityDirty: false,
+  _hoverKey: '', _simPending: false,   // 悬停预览缓存键 / 拖画后待重算
   _keys: {}, _drag: null, _lastHover: 0, _hudT: 0, _mmT: 0, _heatT: 0,
 
   /* ============================================================
@@ -18,41 +22,27 @@ const Main = {
    * ============================================================ */
   boot() {
     UI.init();
-    this.city = new City((Math.random() * 0xffffffff) >>> 0);
+    /* 读档走"刷新页面 + 启动时载入"：地形/水面网格在 World.init 时按存档一次建好 */
+    let loaded = null;
+    try {
+      if (sessionStorage.getItem(SAVE_FLAG)) {
+        sessionStorage.removeItem(SAVE_FLAG);
+        loaded = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (loaded) this.city = City.fromSave(loaded.city);
+      }
+    } catch (err) {
+      console.error('[save] 读档失败', err);
+      this._loadError = String(err.message || err);
+      loaded = null;
+    }
+    if (!this.city) this.city = new City((Math.random() * 0xffffffff) >>> 0);
     World.init(UI.els.canvas, this.city);
+    this._era = cityEra(this.city.level);
+    if (this._era) UI.buildCatalog();       // 读档进入后期时代：图鉴缩略图用当前时代外观
     FX.init(World);
     this.traffic = new TrafficManager(this.city);
     this.airTraffic = new AirTrafficManager(this.city);
     this.citizenMgr = new CitizenManager(this.city);
-    /* 外部 GLB 模型开关：false = 全部使用程序化体素（统一方块风、零外部资源加载）
-       想恢复 Kenney 模型，把这里改成 true 即可 */
-    const USE_GLB = false;
-    if (USE_GLB) {
-      Models.onProgress = (n, total) => {
-        const chip = document.getElementById('assetChip');
-        const ok = n - Models.failed;
-        if (chip) {
-          chip.textContent = `🧱 ${ok}/${total}` + (n === total && Models.failed ? ' ⚠' : '');
-          chip.style.color = (n === total && Models.failed) ? 'var(--red)' : 'var(--text-mute)';
-        }
-        if (n === total) {
-          if (Models.failed) {
-            UI.toast('⚠️', `模型加载失败 ${Models.failed}/${total}，已回落程序化方块（F12 控制台看原因）`, 'bad');
-          } else {
-            UI.toast('📦', `模型库加载完成（${total} 个 Kenney 模型）`, 'good');
-          }
-          this.cityDirty = true;
-        }
-      };
-      Models.init(World.scene);
-      /* file:// 打开时浏览器会拦截 GLB，模型必然回落 */
-      if (location.protocol === 'file:') {
-        UI.toast('⚠️', '当前是 file:// 打开，模型会被浏览器拦截；请双击 start.bat 或运行 python server.py', 'bad');
-      }
-    } else {
-      const chip = document.getElementById('assetChip');
-      if (chip) chip.textContent = '🧱 程序化';
-    }
     this.bindInput();
     this.selectTool('inspect');
     UI.refreshHUD(this.city);
@@ -60,6 +50,79 @@ const Main = {
     UI.drawMinimap(this.city, false);
     World.engine.runRenderLoop(() => this.tick());
     window.addEventListener('resize', () => World.engine.resize());
+    window.addEventListener('beforeunload', () => { if (this.started && !this._skipAutosave) this.save(true); });
+    if (loaded) this.resumeFrom(loaded);
+    else if (this._loadError) UI.toast('⚠️', '存档读取失败，已开新城：' + this._loadError, 'bad');
+    UI.refreshSaveInfo();
+  },
+
+  /* ============================================================
+   * 存档 / 读档（localStorage；每月月结与关闭页面时自动保存）
+   * ============================================================ */
+  save(silent) {
+    if (!this.started) return false;
+    const c = this.city;
+    const data = {
+      city: c.toSave(),
+      name: UI.els.cityName.textContent,
+      ui: { history: UI.history, log: UI.log.slice(0, 50) },
+      cam: { a: World.camera.alpha, b: World.camera.beta, r: World.camera.radius, x: World.camera.target.x, z: World.camera.target.z },
+      savedAt: Date.now(),
+    };
+    const meta = { name: data.name, date: `${c.year}.${String(c.month || 1).padStart(2, '0')}`, pop: c.stats.pop || 0, level: c.level, savedAt: data.savedAt };
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      localStorage.setItem(SAVE_META_KEY, JSON.stringify(meta));
+    } catch (err) {
+      UI.toast('⚠️', '保存失败：浏览器存储空间不足或被禁用', 'bad');
+      return false;
+    }
+    UI.refreshSaveInfo();
+    if (!silent) UI.toast('💾', `已保存：${meta.name} · ${meta.date}`, 'good');
+    return true;
+  },
+  saveMeta() {
+    try { return JSON.parse(localStorage.getItem(SAVE_META_KEY) || 'null'); } catch (e) { return null; }
+  },
+  /* 读档：打标记后刷新，启动时由 boot 载入 */
+  loadSave() {
+    if (!this.saveMeta()) { UI.toast('📂', '还没有存档', 'bad'); return; }
+    sessionStorage.setItem(SAVE_FLAG, '1');
+    this._skipAutosave = true;
+    location.reload();
+  },
+  deleteSave() {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(SAVE_META_KEY);
+    UI.refreshSaveInfo();
+    UI.toast('🗑️', '存档已删除');
+  },
+  /* 读档后直接进入游戏（跳过开局引导），恢复趋势/消息与镜头 */
+  resumeFrom(d) {
+    const c = this.city;
+    UI.els.cityName.textContent = d.name || '新城';
+    UI.els.cityNameInput.value = d.name || '新城';
+    UI.els.modalStart.style.display = 'none';
+    UI.restore(d.ui || {});
+    if (d.cam) {
+      const cam = World.camera;
+      cam.alpha = d.cam.a; cam.beta = d.cam.b; cam.radius = d.cam.r;
+      cam.target.x = d.cam.x; cam.target.z = d.cam.z;
+    }
+    World.applyLevelVisuals(c.level);
+    this._prevPop = c.stats.pop;
+    this.started = true;
+    this.setSpeed(1);
+    this.cityDirty = true;
+    /* 浏览器要求用户手势后才能出声：第一次点击时再启动音频 */
+    const startAudio = () => {
+      window.removeEventListener('pointerdown', startAudio);
+      AudioSys.init();
+      if (AudioSys.setVolume) AudioSys.setVolume(UI.settings.vol);
+      AudioSys.startMusic();
+    };
+    window.addEventListener('pointerdown', startAudio);
+    UI.toast('📂', `已读取存档：${d.name} · ${c.year}.${String(c.month || 1).padStart(2, '0')} · 人口 ${(c.stats.pop || 0).toLocaleString('en-US')}`, 'good');
   },
 
   onRocketLaunch(gx, gy) {
@@ -98,10 +161,20 @@ const Main = {
     UI.els.spd.forEach((b, k) => b.classList.toggle('active', k === i));
   },
 
-  toggleHeatView() {
-    this.heatView = !this.heatView;
-    World.setHeatView(this.heatView);
-    UI.els.btnTraffic.classList.toggle('active', this.heatView);
+  /* 覆盖视图（3D 场景 + 小地图 + 顶栏按钮同步） */
+  setView(v) {
+    this.view = v || null;
+    World.setOverlay(this.view);
+    UI.setView(this.view);
+    UI.drawMinimap(this.city, this.view);
+  },
+  toggleHeatView() { this.setView(this.view === 'traffic' ? null : 'traffic'); },
+
+  /* 定位到地块：镜头移过去 + 落点闪光 */
+  locate(x, y) {
+    if (x === undefined || y === undefined) return;
+    World.focusTile(x, y);
+    World.setFlash(x, y);
   },
 
   /* 建造一格 */
@@ -117,18 +190,38 @@ const Main = {
       return false;
     }
     const T = TOOLS[this.tool];
-    if (city.money < T.cost) { AudioSys.play('error'); UI.toast('💰', '资金不足！', 'bad'); return false; }
+    if (city.money < T.cost) {
+      AudioSys.play('error');
+      const now = performance.now();
+      if (now - (this._lastPoorToast || 0) > 1500) { this._lastPoorToast = now; UI.toast('💰', `资金不足：${T.name}需要 ¥${T.cost.toLocaleString('en-US')}`, 'bad'); }
+      return false;
+    }
+    /* 拖画（道路/分区/推土机）每格都全量重算路网+覆盖+统计会很卡：
+       拖画中只记账，松手（flushSim）后一次 fullSim；单点建造仍即时重算 */
+    const painting = !!(this._drag && this._drag.mode === 'paint');
+    city._deferNet = painting;
     const ok = city.place(this.tool, gx, gy);
+    city._deferNet = false;
     if (!ok) return false;
-    city.fullSim();
+    if (painting) this._simPending = true; else city.fullSim();
+    this._hoverKey = '';
     this.cityDirty = true;
     World.setFlash(gx, gy);   // 建造落点闪光（低视角下明确位置）
     if (this.tool === 'bulldoze') { AudioSys.play('bulldoze'); FX.rubbleBurst(gx, gy); }
     else if (T.shape === 'zone') { AudioSys.play('zone'); }
     else { AudioSys.play('build'); FX.buildDust(gx, gy); }
-    UI.refreshHUD(city);
-    UI.refreshRCI(city);
+    if (!painting) { UI.refreshHUD(city); UI.refreshRCI(city); }
     return true;
+  },
+
+  /* 拖画结束：补做被推迟的全量重算 */
+  flushSim() {
+    if (!this._simPending) return;
+    this._simPending = false;
+    this.city.fullSim();
+    this.cityDirty = true;
+    UI.refreshHUD(this.city);
+    UI.refreshRCI(this.city);
   },
 
   /* ============================================================
@@ -201,6 +294,7 @@ const Main = {
 
     window.addEventListener('pointerup', e => {
       this._drag = null;
+      this.flushSim();
       cv.style.cursor = this.tool === 'inspect' ? 'grab' : 'crosshair';
       UI.updatePaintCost(0);
       /* 拖画/点击结束后立刻刷新悬停预览，清掉停留在旧位置的绿/红块 */
@@ -217,24 +311,28 @@ const Main = {
       if (e.target.tagName === 'INPUT') return;
       this._keys[e.key] = true;
       const k = e.key.toLowerCase();
+      /* Esc 依次关闭：弹窗 → 下拉/面板/子菜单 → 当前工具 */
       if (e.key === 'Escape') {
-        UI.closePanels();
-        UI.els.modalHelp.style.display = 'none';
-        this.selectTool('inspect');   // Esc = 回到浏览模式
+        if (!UI.handleEscape() && this.tool !== 'inspect') this.selectTool('inspect');
         return;
       }
+      if (e.key === 'F3') { e.preventDefault(); UI.toggleDebug(); return; }
+      if (UI.els.modalStart.style.display !== 'none') return;   // 开局引导时不响应快捷键
       /* 工具快捷键 */
       for (const id in TOOLS) {
         if (TOOLS[id].key === k) { this.selectTool(id); AudioSys.play('click'); return; }
       }
       if (k === ',') World.camera.alpha -= 0.15;
       if (k === '.') World.camera.alpha += 0.15;
-      if (e.key === 'Home') { World.resetCamera(); UI.toast('已回到开局视角', 'info'); }
+      if (e.key === 'Home') { World.resetCamera(); UI.toast('🎥', '已回到开局视角'); }
       if (k === 'p') { UI.toggleCatalog(); AudioSys.play('click'); }
       if (k === 'h') this.toggleHeatView();
+      if (k === 'o') UI.cycleView();
       if (e.key === 'F2') { this.setSpeed(this.speed === 0 ? 1 : 0); }
     });
     window.addEventListener('keyup', e => { this._keys[e.key] = false; });
+    window.addEventListener('pointercancel', () => { this._drag = null; this.flushSim(); });
+    window.addEventListener('blur', () => { this._drag = null; this.flushSim(); });
   },
 
   /* 拖画去重 */
@@ -255,8 +353,12 @@ const Main = {
     if (!t) { this.clearOverlay(); UI.showTooltip(''); return; }
     UI.showTooltip(this.city.tileInfo(t.x, t.y), px, py);
     if (!this.tool || this.tool === 'inspect') { this.clearOverlay(); return; }
+    /* 预览只取决于（工具, 地块）：鼠标仍在同一格内移动时不重算（建造/地图变化会清掉 _hoverKey） */
+    const key = this.tool + ':' + t.x + ',' + t.y;
+    if (key === this._hoverKey) return;
+    this._hoverKey = key;
     const T = TOOLS[this.tool];
-    const okList = [], badList = [], fillList = [];
+    const okList = [], badList = [], fillList = [], fillSet = new Set();
     const canPlace = this.city.canPlace(this.tool, t.x, t.y).ok;
     if (T.footprint && T.footprint.length > 1) {
       /* 多格建筑：预览按邻路自动旋转后的实际占格，让用户看清会朝哪边展开 */
@@ -265,25 +367,25 @@ const Main = {
         const px = t.x + fx, py = t.y + fy;
         if (px < 0 || py < 0 || px >= MAP_W || py >= MAP_H) continue;
         (canPlace ? okList : badList).push([px, py]);
-        fillList.push([px, py]);
+        fillList.push([px, py]); fillSet.add(py * MAP_W + px);
       }
     } else {
       (canPlace ? okList : badList).push([t.x, t.y]);
     }
     if (T.radius) {
-      /* 服务建筑：叠加覆盖圈（边缘亮线 + 内部淡填充） */
+      /* 服务建筑：叠加覆盖圈（边缘亮线 + 内部淡填充）；占地格用 Set 去重（原来是逐格 some()，半径 18 时每次移动约 50 万次比较） */
       const R = T.radius;
       for (let y = Math.max(0, t.y - R); y <= Math.min(MAP_H - 1, t.y + R); y++) {
         for (let x = Math.max(0, t.x - R); x <= Math.min(MAP_W - 1, t.x + R); x++) {
           const d = Math.hypot(x - t.x, y - t.y);
-          if (d <= R && !fillList.some(([fx, fy]) => fx === x && fy === y)) fillList.push([x, y]);
+          if (d <= R && !fillSet.has(y * MAP_W + x)) fillList.push([x, y]);
           if (Math.abs(d - R) < 0.55) okList.push([x, y]);
         }
       }
     }
     World.syncOverlay(okList, badList, fillList);
   },
-  clearOverlay() { World.syncOverlay([], [], []); },
+  clearOverlay() { this._hoverKey = ''; World.syncOverlay([], [], []); },
 
   /* ============================================================
    * 主循环
@@ -291,16 +393,18 @@ const Main = {
   tick() {
     const dt = Math.min(World.engine.getDeltaTime() / 1000, 0.1);
     const city = this.city;
-    const spd = this.started ? this.speed : 0;
 
     /* 时间与月度模拟 */
-    const adv = dt * (this.started ? this.speed : 1) / MONTH_SECONDS;
-    this.monthProgress += adv;
+    /* 月份与昼夜分开计时：月结算按 MONTH_SECONDS，昼夜按设置里的"一天时长"，都随游戏速度加速 */
+    const dayLen = (typeof UI !== 'undefined' && UI.settings && +UI.settings.dayLen) || DAY_SECONDS;
+    const step = dt * (this.started ? this.speed : 1);
+    this.monthProgress += step / MONTH_SECONDS;
     if (this.monthProgress >= 1) {
       this.monthProgress -= 1;
       if (this.started && this.speed > 0) this.monthTick();
     }
-    World.updateDayNight(this.monthProgress);
+    this.dayProgress = (this.dayProgress + step / dayLen) % 1;
+    World.updateDayNight(this.dayProgress);
 
     /* 交通（含拥堵回写） */
     if (this.started) {
@@ -317,6 +421,8 @@ const Main = {
     }
     /* 火箭发射循环（不受暂停影响——远景演出） */
     World.updateRocket(dt);
+    World.updateWind(dt);
+    World.updateShadows(dt);
     /* 季节与天气：检测变化 → 应用视觉/音效；雨雪粒子 */
     if (city.season !== this._lastSeason) {
       this._lastSeason = city.season;
@@ -346,20 +452,22 @@ const Main = {
       }
       if (this._hudT % 0.9 < dt) this.cityDirty = true;   // 着火色同步
     }
-    FX.coalSmoke(city, dt);
+    FX.coalSmoke(dt);
     FX.update(dt);
 
     /* 城市重 sync（每帧最多一次） */
+    if (this._simPending && !this._drag) this.flushSim();   // 兜底：拖画没有正常收尾时
     if (this.cityDirty) {
       this.cityDirty = false;
+      this._hoverKey = '';
       World.syncCity();
-      UI.drawMinimap(city, this.heatView);
+      UI.drawMinimap(city, this.view);
     }
 
     /* 热力视图低频刷新 */
-    if (this.heatView) {
+    if (this.view) {
       this._heatT += dt;
-      if (this._heatT > 0.5) { this._heatT = 0; this.cityDirty = true; }
+      if (this._heatT > (this.view === 'traffic' ? 0.5 : 1.5)) { this._heatT = 0; this.cityDirty = true; }
     }
 
     /* 键盘平移相机 */
@@ -378,11 +486,11 @@ const Main = {
       UI.refreshRCI(city);
       if (UI.els.panelStats.classList.contains('show')) UI.refreshStats();
       if (UI.els.panelBudget.classList.contains('show')) UI.refreshBudget();
-      UI.els.fps.textContent = World.engine.getFps().toFixed(0) + ' FPS';
+      if (UI.settings.debug) UI.els.fps.textContent = World.engine.getFps().toFixed(0) + ' FPS';
     }
     /* 小地图 */
     this._mmT += dt;
-    if (this._mmT > 1) { this._mmT = 0; UI.drawMinimap(city, this.heatView); }
+    if (this._mmT > 1) { this._mmT = 0; UI.drawMinimap(city, this.view); }
 
     World.scene.render();
   },
@@ -415,12 +523,27 @@ const Main = {
       AudioSys.play(city._levelChanged === 'up' ? 'levelup' : 'leveldown');
       World.applyLevelVisuals(city.level);
       city._levelChanged = null;
+      /* 跨入新时代：学校等公共建筑一起换装，每座放一次彩屑 */
+      const era = cityEra(city.level);
+      if (era !== this._era) {
+        const up = era > this._era;
+        this._era = era;
+        let n = 0;
+        for (const t of city.tiles) {
+          if (!t.bld || !ERA_TYPES.has(t.bld.type)) continue;
+          const [cx, cy] = World._footCenter(t);
+          FX.levelBurst(cx, cy); n++;
+        }
+        UI.buildCatalog();                     // 图鉴缩略图换成新时代外观
+        if (up) UI.toast(ERAS[era].icon, `城市进入【${ERAS[era].name}】时代${n ? `，${n} 座公共建筑焕然一新` : ''}`, 'gold');
+      }
     }
     /* 灾害警报音 */
     for (const ev of city.events) {
       if (ev.icon === '🔥' || ev.icon === '⚡' || ev.icon === '🦠') { AudioSys.play('alarm'); break; }
     }
     if (st.net > 0 && city.money > 0 && city.stats.pop > 50 && Math.random() < 0.5) AudioSys.play('cash');
+    this.save(true);   // 每月自动保存
     return st;
   },
 };

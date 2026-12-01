@@ -83,6 +83,7 @@ class City {
   idx(x, y) { return y * MAP_W + x; }
   inMap(x, y) { return x >= 0 && y >= 0 && x < MAP_W && y < MAP_H; }
   tile(x, y) { return this.inMap(x, y) ? this.tiles[this.idx(x, y)] : null; }
+  isRoad(x, y) { const t = this.tile(x, y); return !!(t && t.road); }
 
   /* ---------- 地形生成 ---------- */
   generate() {
@@ -181,10 +182,16 @@ class City {
     const T = TOOLS[toolId];
     if (!T || !T.footprint || T.footprint.length < 2) return null;
     const base = T.footprint;
-    /* 机场跑道方向固定（航班/世界原型依赖 x 轴朝向），不旋转 */
-    if (toolId === 'airport') return this._footFits(base, x, y) ? { foot: base, rot: 0 } : null;
-    const rN = !!this.tile(x, y - 1)?.road, rS = !!this.tile(x, y + 1)?.road;
-    const rW = !!this.tile(x - 1, y)?.road, rE = !!this.tile(x + 1, y)?.road;
+    /* 机场：跑道始终沿 x 轴，只决定向南还是向北展开一排（锚点行=航站楼，背离道路一侧=跑道）。
+       rot 0 = 向南展开，rot 2 = 向北展开（渲染时整体转 180°） */
+    if (toolId === 'airport') {
+      const south = base, north = base.map(([dx, dy]) => [dx, -dy]);
+      const order = this.tile(x, y + 1)?.road ? [[north, 2], [south, 0]] : [[south, 0], [north, 2]];
+      for (const [fp, rot] of order) if (this._footFits(fp, x, y)) return { foot: fp, rot };
+      return null;
+    }
+    const rN = this.isRoad(x, y - 1), rS = this.isRoad(x, y + 1);
+    const rW = this.isRoad(x - 1, y), rE = this.isRoad(x + 1, y);
     /* 优先让门脸朝有路的一侧；路在北/南/东/西分别对应旋转 2/0/3/1 */
     const order = rS ? [0, 2, 1, 3] : rN ? [2, 0, 3, 1] : rE ? [3, 1, 0, 2] : rW ? [1, 3, 0, 2] : [0, 2, 1, 3];
     for (const r of order) {
@@ -324,14 +331,8 @@ class City {
     return true;
   }
 
-  /* 批量拖画（道路/分区） */
-  placeMany(toolId, list, free) {
-    let n = 0;
-    for (const p of list) if (this.place(toolId, p.x, p.y, free)) n++;
-    return n;
-  }
-
-  onNetworkChange() { this.recomputeNetworks(); }
+  /* _deferNet：UI 拖画时置位，路网等松手后由 fullSim 一次重算（见 Main.applyTool / flushSim） */
+  onNetworkChange() { if (!this._deferNet) this.recomputeNetworks(); }
 
   /* ---------- 路网连通 + 水电传播 ---------- */
   /* 规则：电站/水厂注入容量到所在路网连通分量，沿路 BFS 传播，
@@ -580,6 +581,13 @@ class City {
     this.demand.I = clamp((iTarget - e.jobsI) / 45, -1, 1) * taxF;
   }
 
+  /* 升级用地价：工业不计污染扣分。工厂不嫌污染——否则作坊自己的污染会把脚下地价压到接近 0，
+     永远够不到 L2 门槛 40（实测：配齐服务的工业区地价 0~5，不计污染约 48） */
+  upgradeLand(t) {
+    const v = this.landValue[t.i];
+    return t.bld && t.bld.zone === Z_IND ? Math.min(100, v + this.pollution[t.i] * 30) : v;
+  }
+
   /* ---------- 分区生长与升级 ---------- */
   growZones() {
     const maxBldLevel = this.level >= 5 ? 4 : 3;   // Lv5 起解锁摩天大楼（L4）
@@ -606,9 +614,22 @@ class City {
       const filled = b.zone === Z_RES ? b.pop / cap : 1;   // 商/工不填人口，视为已满
       if (filled < 0.8) continue;
       const next = zoneDef(b.zone, b.level + 1);
-      if (this.landValue[t.i] < (next.minLand || 0)) continue;
+      if (this.upgradeLand(t) < (next.minLand || 0)) continue;
       if (b.zone === Z_RES && b.pop < cap * 0.8) continue;
       upg[b.zone].push(t);
+    }
+    /* 升级不必等空地长满：该类需求 > 0 时，每月升级 round(需求 × upgradePerMonth) 座（至少 1 座），
+       地价最高的先升。新楼生长仍要需求 > 0.12；没有空地时，下面的循环还会用剩余预算继续升级 */
+    for (const zi of [1, 2, 3]) {
+      const d = this.demand[['', 'R', 'C', 'I'][zi]];
+      if (d <= 0 || !upg[zi].length) continue;
+      upg[zi].sort((a, b2) => this.upgradeLand(b2) - this.upgradeLand(a));
+      let n = Math.min(upg[zi].length, Math.max(1, Math.round(d * ECON.upgradePerMonth)));
+      while (n-- > 0) {
+        const t = upg[zi].shift();
+        t.bld.level++;
+        if (t.bld.level >= 4) this.hasL4Building = true;
+      }
     }
     let guard = 24;
     while (grew < maxNew && guard-- > 0) {
@@ -630,7 +651,7 @@ class City {
         t.bld = b;
         grew++;
       } else if (upg[zi].length) {
-        upg[zi].sort((a, b2) => this.landValue[b2.i] - this.landValue[a.i]);
+        upg[zi].sort((a, b2) => this.upgradeLand(b2) - this.upgradeLand(a));
         const t = upg[zi].shift();
         t.bld.level++;
         if (t.bld.level >= 4) this.hasL4Building = true;
@@ -728,7 +749,7 @@ class City {
         b.pop = Math.max(0, b.pop - Math.ceil((zoneDef(b.zone, b.level)?.pop || 4) * 0.4));
         if (b.abandonT >= ECON.ruinAfterAbandon) {
           b.type = 'ruin'; b.level = 0; b.pop = 0; b.jobs = 0; b.abandoned = false; b.abandonT = 0;
-          this.msg('🏚️', '一处建筑已彻底废弃成为废墟', 'bad');
+          this.msg('🏚️', '一处建筑已彻底废弃成为废墟', 'bad', false, t);
         }
         continue;
       }
@@ -736,7 +757,7 @@ class City {
       else b.mood = Math.max(0, b.mood - 1);
       if (b.mood >= ECON.abandonMonths) {
         b.abandoned = true; b.mood = 0;
-        this.msg('😟', '有建筑因长期苦闷而废弃了', 'bad');
+        this.msg('😟', '有建筑因长期苦闷而废弃了', 'bad', false, t);
       }
     }
   }
@@ -782,11 +803,11 @@ class City {
   stepDisasters() {
     /* 电厂故障 */
     const plants = [];
-    for (const t of this.tiles) if (t.bld && (t.bld.type === 'power_coal') && t.bld.offline <= 0) plants.push(t.bld);
+    for (const t of this.tiles) if (t.bld && (t.bld.type === 'power_coal') && t.bld.offline <= 0) plants.push(t);
     if (plants.length && this.rng() < DISASTER.outageChance) {
-      const p = plants[Math.floor(this.rng() * plants.length)];
+      const pt = plants[Math.floor(this.rng() * plants.length)], p = pt.bld;
       p.offline = DISASTER.outageMonths[0] + Math.floor(this.rng() * (DISASTER.outageMonths[1] - DISASTER.outageMonths[0] + 1));
-      this.msg('⚡', '一座火电厂发生故障，将停电数月！建风电塔可作备用电源', 'bad');
+      this.msg('⚡', '一座火电厂发生故障，将停电数月！建风电塔可作备用电源', 'bad', false, pt);
     }
     for (const t of this.tiles) if (t.bld && t.bld.offline > 0) t.bld.offline--;
     /* 疫情 */
@@ -821,7 +842,7 @@ class City {
         const t = pool[Math.floor(this.rng() * pool.length)];
         t.bld.onFire = true; t.bld.burn = 0; t.bld.spread = false;
         this.burning.add(t.i);
-        this.msg('🔥', '火灾！' + this.bldName(t.bld) + '着火了，尽快建消防局阻止蔓延', 'bad');
+        this.msg('🔥', '火灾！' + this.bldName(t.bld) + '着火了，尽快建消防局阻止蔓延', 'bad', false, t);
       }
     }
     this.extinguishPass();
@@ -837,7 +858,7 @@ class City {
       if (covered && this.rng() < DISASTER.extinguishCovered) {
         b.onFire = false;
         this.burning.delete(i);
-        this.msg('🚒', '消防队扑灭了一场火灾', 'good');
+        this.msg('🚒', '消防队扑灭了一场火灾', 'good', false, t);
         if (!b.spread) this.fireExtinguishedClean = true;
         continue;
       }
@@ -857,7 +878,7 @@ class City {
         b.onFire = false; b.burn = 0;
         b.type = 'ruin'; b.level = 0; b.pop = 0; b.abandoned = false; b.abandonT = 0;
         this.burning.delete(i);
-        this.msg('🏚️', '一栋建筑被大火烧成了废墟', 'bad');
+        this.msg('🏚️', '一栋建筑被大火烧成了废墟', 'bad', false, t);
       }
     }
     return anySpread;
@@ -887,14 +908,6 @@ class City {
     for (const t of this.tiles) if (t.bld && t.bld.type === type && t.bld.offline <= 0) n++;
     return n;
   }
-  countPlants() {
-    let p = 0;
-    for (const t of this.tiles) {
-      const b = t.bld;
-      if (b && (b.type === 'power_coal' || b.type === 'power_wind')) p += b.offline > 0 ? 0 : 1;
-    }
-    return p;
-  }
 
   /* ---------- 统计快照（UI 用） ---------- */
   snapshot() {
@@ -915,9 +928,56 @@ class City {
     };
   }
 
+  /* ---------- 存档 ----------
+     地块压成三条等长字符串（地形 / 标志位 / 分区），只把有内容的地块写成列表；
+     派生数据（水电网络、覆盖、地价、统计）读档后由 fullSim 重算 */
+  toSave() {
+    let terr = '', flags = '', zones = '';
+    const parts = [], blds = [];
+    for (const t of this.tiles) {
+      terr += t.terrain;
+      flags += (t.road ? 1 : 0) | (t.bridge ? 2 : 0) | (t.hold ? 4 : 0);
+      zones += t.zone;
+      if (t.partOf !== undefined && t.partOf !== null) parts.push(t.i, t.partOf);
+      if (t.bld) blds.push([t.i, t.bld]);
+    }
+    const keep = ['seed', 'money', 'month', 'year', 'taxRate', 'happiness', 'level', 'season', 'weather', 'demand',
+      'achievements', 'surplusStreak', 'bankruptMonths', 'outbreakMonths', 'bridgeBuilt', 'fireExtinguishedClean',
+      'hasL4Building', 'buildId', 'hall', 'lastIncome', 'lastExpense', 'lastNet', 'lastAviation'];
+    const d = { v: 1, w: MAP_W, h: MAP_H, terr, flags, zones, parts, blds };
+    for (const k of keep) d[k] = this[k];
+    return d;
+  }
+
+  static fromSave(d) {
+    if (!d || d.v !== 1 || d.w !== MAP_W || d.h !== MAP_H) throw new Error('存档版本或地图尺寸不匹配');
+    const c = new City(d.seed);
+    for (const k in d) if (!['v', 'w', 'h', 'terr', 'flags', 'zones', 'parts', 'blds'].includes(k)) c[k] = d[k];
+    for (const t of c.tiles) {
+      const f = +d.flags[t.i];
+      t.terrain = +d.terr[t.i];
+      t.road = !!(f & 1); t.bridge = !!(f & 2); t.hold = !!(f & 4);
+      t.zone = +d.zones[t.i];
+      t.bld = null; t.partOf = null; t.congestion = 0; t.carCount = 0;
+    }
+    for (let i = 0; i < d.parts.length; i += 2) c.tiles[d.parts[i]].partOf = d.parts[i + 1];
+    c.burning = new Set();
+    for (const [i, b] of d.blds) {
+      c.tiles[i].bld = b;
+      if (b.onFire) c.burning.add(i);
+    }
+    /* 随机数状态无法还原：用种子 + 当前月份重新播种，保证读档后仍可复现 */
+    c.rng = mulberry32((d.seed ^ Math.imul(d.year * 12 + d.month, 2654435761)) >>> 0);
+    c.fullSim();
+    c.events = [];
+    c._levelChanged = null;
+    return c;
+  }
+
   /* ---------- 提示消息 ---------- */
-  msg(icon, text, kind, ding) {
-    this.events.push({ icon, text, kind, ding, month: this.month, year: this.year });
+  msg(icon, text, kind, ding, at) {
+    /* at：可选 {x,y}，UI 消息中心据此定位到地块 */
+    this.events.push({ icon, text, kind, ding, month: this.month, year: this.year, x: at ? at.x : undefined, y: at ? at.y : undefined });
     if (this.events.length > 60) this.events.shift();
   }
 
@@ -948,6 +1008,23 @@ class City {
       }
       bits.push(s);
       bits.push(`地价 ${Math.round(this.landValue[t.i])} · 污染 ${(this.pollution[t.i] * 100 | 0)}%`);
+      /* 分区楼房：下一级的升级条件（工业按不计污染的地价） */
+      if (b.zone && b.level > 0 && b.type !== 'ruin') {
+        const maxLv = this.level >= 5 ? 4 : 3, next = zoneDef(b.zone, b.level + 1);
+        if (!next) bits.push('已是最高级');
+        else if (b.level >= maxLv) bits.push(`下一级 ${next.name}：城市 Lv5 解锁`);
+        else {
+          const need = next.minLand || 0, have = Math.round(this.upgradeLand(t));
+          const conds = [`地价${b.zone === Z_IND ? '（不计污染）' : ''} ${have}/${need} ${have >= need ? '✓' : '✗'}`];
+          if (b.zone === Z_RES) {
+            const want = Math.ceil(zoneDef(b.zone, b.level).pop * 0.8);
+            conds.push(`住满 ${b.pop}/${want} ${b.pop >= want ? '✓' : '✗'}`);
+          }
+          conds.push(`${ZONE_NAME[b.zone]}需求 ${this.demand[['', 'R', 'C', 'I'][b.zone]] > 0 ? '✓' : '✗'}`);
+          if (!b.powered || !b.watered) conds.push('水电 ✗');
+          bits.push(`下一级 ${next.name}：${conds.join(' · ')}`);
+        }
+      }
       return bits.join('\n');
     }
     if (t.hold && t.partOf !== undefined && t.partOf !== null) {

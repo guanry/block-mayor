@@ -4,9 +4,8 @@
 规划住宅/商业/工业区、建设学校医院警察消防公园、疏解交通拥堵、应对火灾
 疫情停电，带领小城走向大都会。
 
-**Babylon.js + 原生 JS，零构建零依赖。** 地形/道路/天气全程序化生成；
-建筑、车辆、飞机、火箭、市民采用 **Kenney CC0 GLB 模型**（本地离线加载，
-加载失败自动回落程序化体素；见 models/LICENSES.md）。
+**Babylon.js + 原生 JS，零构建零依赖。** 地形/道路/天气/建筑/车辆/飞机/火箭/市民
+全部程序化方块生成，不加载任何外部模型。
 
 ## 运行
 
@@ -29,7 +28,14 @@ python -m http.server 8088
 | `Z` `X` `C` `V` `B` | 学校 / 医院 / 警察局 / 消防局 / 公园 |
 | `G` `N` `M` | 中央广场 / 太阳能 / 观光塔（进化解锁） |
 | `J` `K` | 国际机场 / 宇宙穿梭站（Lv6/Lv7 解锁） |
-| `H` | 交通热力视图；`F2` 暂停/继续 |
+| `H` | 交通视图；`O` 循环覆盖视图（交通/电力/供水/地价/污染）；`F2` 暂停/继续 |
+| `P` `F3` | 建筑图鉴 / 调试信息（FPS） |
+| `Esc` | 依次关闭：弹窗 → 面板/子菜单 → 当前工具 |
+
+### 存档
+
+每月月结和关闭页面时自动保存到浏览器本地；设置（⚙️）里可立即保存、读取、删除，
+开局弹窗会出现"继续上次的城市"。
 
 ### 城市进化
 
@@ -71,18 +77,17 @@ python -m http.server 8088
 ## 代码结构
 
 ```
-index.html        UI 壳 + 中文 HUD
-js/system.js      配置数据：建筑/经济/灾害/成就/调色板
-js/city.js        【纯逻辑】网格、放置、路网水电 BFS、RCI、幸福度、预算、灾害、成就
-js/traffic.js     【纯逻辑】A* 寻路（拥堵加权）、车辆行驶、占用拥堵
-js/world.js       Babylon 场景：thin-instance 体素渲染、GLB 实例接入、昼夜、拾取
-js/models.js      GLB 模型库：清单/加载/归一化/实例工厂/静默兜底
+index.html        UI 壳 + 中文 HUD（唯一像素主题，--ui 缩放）
+js/system.js      配置数据：建筑/经济/灾害/成就/调色板 + 共享工具（footprint / footBounds / 颜色工具）
+js/city.js        【纯逻辑】网格、放置、路网水电 BFS、RCI、幸福度、预算、灾害、成就、存档（toSave / fromSave）
+js/traffic.js     【纯逻辑】A* 寻路（拥堵加权）、车辆、航班、市民
+js/buildings.js   【纯数据】程序化体素建筑原型库（30 个原型，渲染与图鉴共用，Node 可直接加载）
+js/world.js       Babylon 场景：thin-instance 体素渲染、覆盖视图、阴影、昼夜、风车/火箭动画、拾取
 js/fx.js          体素粒子：火焰/烟雾/施工尘/碎屑
-js/audio.js       WebAudio 全合成音效
-js/ui.js          工具栏/RCI 条/面板/小地图/toast
-js/main.js        输入、工具应用、主循环
-js/lib/babylon.js vendored UMD（本地优先，CDN 兜底）
-test-harness.js   Node 测试桩：73 条断言覆盖 city/traffic 纯逻辑
+js/audio.js       WebAudio 全合成音效与音乐
+js/ui.js          顶栏/告警胶囊/目标/分类工具栏/面板/消息中心/小地图/设置
+js/main.js        输入、工具应用（拖画松手后一次重算）、主循环、存档读档
+test-harness.js   Node 测试桩：144 条断言覆盖 city / traffic 纯逻辑（含存档往返、拖画延迟重算）
 ```
 
 ## 测试

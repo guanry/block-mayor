@@ -5,424 +5,392 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>方块市长 BLOCK MAYOR</title>
 <style>
+  /* ============================================================
+   * 设计 token（唯一主题：MC 像素皮肤）
+   * --ui 为界面缩放倍率（设置里 90% / 100% / 115% / 130%）
+   * ============================================================ */
   :root {
+    --ui: 1;
     /* 语义色 */
     --gold: #ffcf5e;
     --green: #59d95c;
     --red: #ff6a5a;
+    --amber: #ffb347;
     --blue: #4aa8ff;
     --text: #e8ecf2;
-    --text-dim: #b6c0cf;
-    --text-mute: #97a2b4;
-    /* 表面 */
-    --panel: rgba(16, 20, 28, 0.88);
-    --panel-2: rgba(255,255,255,0.055);
-    --border: rgba(255,255,255,0.12);
-    --border-strong: rgba(255,255,255,0.24);
-    /* 字号五级 */
-    --fs-xs: 10px;
-    --fs-sm: 11px;
-    --fs-md: 12px;
-    --fs-base: 13px;
-    --fs-lg: 15px;
-    /* 圆角 / 阴影 */
-    --r-sm: 6px;
-    --r-md: 8px;
-    --r-lg: 12px;
-    --shadow: 0 6px 24px rgba(0,0,0,.45);
-    --shadow-sm: 0 2px 8px rgba(0,0,0,.3);
+    --text-dim: #c2cad6;
+    --text-mute: #9aa5b6;
+    /* 像素表面 */
+    --panel: rgba(43, 43, 43, 0.95);
+    --edge: #131313;
+    --bevel-hi: #565656;
+    --bevel-lo: #1b1b1b;
+    --btn: #4a4a4a;
+    --btn-hover: #5c5c5c;
+    --btn-on: #6b6b6b;
+    --btn-hi: #707070;
+    --btn-lo: #262626;
+    --btn-on-hi: #8d8d8d;
+    --slot: #1a1a1a;
+    --slot-in: #0d0d0d;
+    --divider: #1b1b1b;
+    /* 字号（最小 12px，随 --ui 缩放） */
+    --fs-xs: calc(12px * var(--ui));
+    --fs-sm: calc(12.5px * var(--ui));
+    --fs-md: calc(13px * var(--ui));
+    --fs-base: calc(14px * var(--ui));
+    --fs-lg: calc(16px * var(--ui));
+    --fs-xl: calc(18px * var(--ui));
+    --sp: calc(4px * var(--ui));
   }
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1226; }
-  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--text); }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--text); font-size: var(--fs-md); }
   #renderCanvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  .num { font-family: Consolas, "SF Mono", monospace; font-variant-numeric: tabular-nums; }
+  .sh { text-shadow: 1px 1px 0 rgba(0,0,0,.75); }
+  .up { color: var(--green); } .dn { color: var(--red); } .warn { color: var(--amber); }
 
-  /* ---------- 通用 ---------- */
+  /* ---------- 通用像素组件 ---------- */
   .hud { position: absolute; z-index: 10; }
   .card {
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--r-lg); backdrop-filter: blur(8px);
-    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+    background: var(--panel); border: 2px solid var(--edge);
+    box-shadow: inset 2px 2px 0 var(--bevel-hi), inset -2px -2px 0 var(--bevel-lo), 0 4px 0 rgba(0,0,0,.28);
   }
-  button { font-family: inherit; color: var(--text); background: rgba(255,255,255,0.07); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; transition: background .12s, border-color .12s, transform .12s; }
-  button:hover { background: rgba(255,255,255,0.14); border-color: var(--border-strong); }
-  button:active { transform: translateY(1px); }
+  button {
+    font-family: inherit; font-size: inherit; color: var(--text); cursor: pointer;
+    background: var(--btn); border: 2px solid var(--edge);
+    box-shadow: inset 2px 2px 0 var(--btn-hi), inset -2px -2px 0 var(--btn-lo);
+  }
+  button:hover { background: var(--btn-hover); }
+  button:active { box-shadow: inset 2px 2px 0 var(--btn-lo), inset -2px -2px 0 var(--btn-hi); }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-  button.active { background: rgba(90,160,255,0.28); border-color: var(--blue); }
+  button.active, button.on { background: var(--btn-on); box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 var(--btn-on-hi), inset -2px -2px 0 var(--btn-lo); }
+  .slot { background: var(--slot); border: 2px solid var(--edge); box-shadow: inset 1px 1px 0 var(--slot-in); }
+  .slot > i { display: block; height: 100%; width: 0; transition: width .4s; }
+  .kbd { display: inline-block; background: rgba(255,255,255,0.12); padding: 0 6px; font-size: var(--fs-sm); margin: 0 2px; font-family: Consolas, monospace; }
 
   /* ---------- 顶栏 ---------- */
   #topbar {
-    top: 10px; left: 50%; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 10px;
-    padding: 7px 12px; white-space: nowrap; max-width: calc(100vw - 20px);
+    top: 8px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: calc(var(--sp) * 2.5);
+    padding: calc(var(--sp) * 1.5) calc(var(--sp) * 2.5); white-space: nowrap; max-width: calc(100vw - 16px);
   }
-  .tbBrand { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--border); }
-  #cityName { color: var(--gold); font-weight: 700; font-size: var(--fs-lg); letter-spacing: .5px; }
-  #levelBadge { font-size: var(--fs-xs); font-weight: 700; padding: 2px 8px; border-radius: 10px; letter-spacing: .5px; }
-  #levelBadge.lv1 { background: rgba(160,160,170,.2); color: #cfd4dc; }
-  #levelBadge.lv2 { background: rgba(89,217,92,.16); color: #8fe89f; }
-  #levelBadge.lv3 { background: rgba(74,168,255,.16); color: #7fc0ff; }
-  #levelBadge.lv4 { background: rgba(232,200,64,.18); color: #ffd977; }
-  #levelBadge.lv5 { background: rgba(255,111,199,.18); color: #ff8fd0; }
-  #levelBadge.lv6 { background: rgba(79,196,255,.2); color: #7fd4ff; }
-  #levelBadge.lv7 { background: rgba(207,94,255,.2); color: #d49fff; }
-  .lvBar { width: 54px; height: 3px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
-  .lvBar i { display: block; height: 100%; width: 0%; background: var(--gold); transition: width .5s; }
+  .tbBrand { display: flex; flex-direction: column; gap: 3px; padding-right: calc(var(--sp) * 2.5); border-right: 2px solid var(--divider); }
+  #cityName { color: var(--gold); font-weight: 700; font-size: var(--fs-lg); }
+  .lvRow { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); }
+  #levelBadge { font-weight: 700; }
+  #levelBadge.lv1 { color: #cfd4dc; } #levelBadge.lv2 { color: #8fe89f; } #levelBadge.lv3 { color: #7fc0ff; }
+  #levelBadge.lv4 { color: #ffd977; } #levelBadge.lv5 { color: #ff8fd0; } #levelBadge.lv6 { color: #7fd4ff; } #levelBadge.lv7 { color: #d49fff; }
+  .lvBar { width: calc(64px * var(--ui)); height: 9px; }
+  .lvBar i { background: var(--gold); }
+  #lvText { color: var(--text-mute); }
 
-  .tbStats { display: flex; align-items: center; gap: 2px; }
-  .stat { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--r-md); position: relative; }
-  .stat .ico { width: 24px; height: 24px; display: grid; place-items: center; background: var(--panel-2); border-radius: var(--r-sm); font-size: 13px; }
-  .stat .body { display: flex; flex-direction: column; line-height: 1.15; }
+  .tbStats { display: flex; align-items: stretch; gap: 2px; }
+  .stat { display: flex; flex-direction: column; justify-content: center; padding: 2px calc(var(--sp) * 2); line-height: 1.2; position: relative; cursor: pointer; }
+  .stat:hover { background: rgba(255,255,255,.07); }
   .stat .label { font-size: var(--fs-xs); color: var(--text-mute); }
-  .stat .val { font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
-  #moneyVal.bad { color: var(--red); }
-  #happyVal.good { color: var(--green); } #happyVal.warn { color: var(--gold); } #happyVal.bad { color: var(--red); }
+  .stat .val { font-size: var(--fs-lg); font-weight: 700; }
+  .stat .sub { font-size: var(--fs-xs); }
   .stat.alert { animation: statPulse 1.1s ease-in-out infinite; }
-  @keyframes statPulse { 0%,100% { background: rgba(255,106,90,0); } 50% { background: rgba(255,106,90,.16); } }
-  .stat.trend-up .val::after { content: '↑'; color: var(--green); font-size: 10px; margin-left: 2px; }
-  .stat.trend-down .val::after { content: '↓'; color: var(--red); font-size: 10px; margin-left: 2px; }
+  @keyframes statPulse { 0%,100% { background: rgba(255,106,90,0); } 50% { background: rgba(255,106,90,.18); } }
+  #moneyVal.bad { color: var(--red); }
 
-  .floatNum { position: absolute; right: 8px; top: -1px; font-size: var(--fs-sm); font-weight: 700; pointer-events: none; animation: floatUp 1.15s ease-out forwards; }
-  .floatNum.up { color: var(--green); }
-  .floatNum.down { color: var(--red); }
-  @keyframes floatUp { from { opacity: 0; transform: translateY(5px); } 18% { opacity: 1; } to { opacity: 0; transform: translateY(-15px); } }
-
-  .tbClock { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 0 10px; border-left: 1px solid var(--border); }
-  #seasonChip { font-size: var(--fs-xs); color: var(--text-dim); letter-spacing: .5px; }
-  #dateVal { font-size: var(--fs-md); font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-
+  .tbClock { display: flex; flex-direction: column; align-items: flex-end; padding: 0 calc(var(--sp) * 2); border-left: 2px solid var(--divider); font-size: var(--fs-xs); color: var(--text-dim); }
+  #dateVal { font-size: var(--fs-md); font-weight: 700; color: var(--text); }
   #speedBox { display: flex; gap: 3px; }
-  #speedBox button { width: 30px; height: 26px; font-size: var(--fs-md); padding: 0; }
-  #speedBox button.active { background: rgba(255,207,94,.22); border-color: var(--gold); }
-  #topBtns { display: flex; gap: 4px; padding-left: 8px; border-left: 1px solid var(--border); }
-  #topBtns button { width: 30px; height: 27px; padding: 0; font-size: var(--fs-md); position: relative; }
-  #topBtns button.badge::after {
-    content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
-    background: var(--red); box-shadow: 0 0 0 2px rgba(16,20,28,.9);
-  }
+  #speedBox button { min-width: calc(30px * var(--ui)); height: calc(28px * var(--ui)); padding: 0 4px; }
+  #topBtns { display: flex; gap: 4px; padding-left: calc(var(--sp) * 2); border-left: 2px solid var(--divider); }
+  #topBtns button { min-width: calc(32px * var(--ui)); height: calc(30px * var(--ui)); padding: 0 6px; position: relative; }
+  #btnView { display: flex; align-items: center; gap: 4px; }
+  .dot { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 3px; line-height: 14px; font-size: 11px; text-align: center; background: var(--red); color: #fff; border: 2px solid var(--edge); display: none; font-family: Consolas, monospace; }
+  .dot.show { display: block; }
 
-  /* ---------- 底部工具栏 ---------- */
+  /* 视图下拉 */
+  #viewMenu { display: none; flex-direction: column; gap: 3px; padding: 6px; z-index: 25; min-width: calc(150px * var(--ui)); }
+  #viewMenu.show { display: flex; }
+  #viewMenu button { text-align: left; padding: 4px 8px; font-size: var(--fs-md); }
+
+  /* ---------- 告警胶囊 ---------- */
+  #alerts { left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 600px); min-width: 300px; }
+  .chip { padding: 3px 10px; font-size: var(--fs-sm); color: #fff; display: flex; align-items: center; gap: 6px; }
+  .chip.r { background: #8a2f27; box-shadow: inset 2px 2px 0 #b94a40, inset -2px -2px 0 #5a1d18; }
+  .chip.a { background: #8a6020; box-shadow: inset 2px 2px 0 #b8852f, inset -2px -2px 0 #5a3d12; }
+  .chip:hover { filter: brightness(1.15); }
+
+  /* ---------- 市长目标 ---------- */
+  #goals { top: 8px; left: 8px; width: calc(232px * var(--ui)); padding: 8px 10px; }
+  .ttl { color: var(--gold); font-weight: 700; font-size: var(--fs-base); margin-bottom: 4px; }
+  .goal { font-size: var(--fs-sm); padding: 4px 0; border-top: 1px solid var(--divider); color: var(--text-dim); }
+  .goal:first-of-type { border-top: 0; }
+  .goal .gl { display: flex; justify-content: space-between; gap: 6px; }
+  .goal .gbar { height: 9px; margin-top: 3px; }
+  .goal .gbar i { background: var(--gold); }
+  #goals.min .goal { display: none; }
+  #goals .ttl { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  #goals .ttl small { color: var(--text-mute); font-weight: 400; font-size: var(--fs-xs); }
+
+  /* ---------- 底部：分类栏 + 子菜单 + 工具卡 ---------- */
   #toolbar {
-    bottom: 10px; left: 50%; transform: translateX(-50%);
-    display: flex; align-items: stretch; gap: 8px; padding: 7px 10px 8px;
-    max-width: calc(100vw - 20px);
+    bottom: 8px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: stretch; gap: 6px; padding: 6px 8px; max-width: calc(100vw - 16px);
   }
-  #toolGroupWrap { display: flex; align-items: flex-end; gap: 8px; overflow-x: auto; scrollbar-width: thin; min-width: 0; }
-  #toolGroupWrap::-webkit-scrollbar { height: 4px; }
-  #toolGroupWrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 2px; }
-  .toolGroup { display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; }
-  .toolGroup .gname { font-size: 9px; color: var(--text-mute); text-align: center; letter-spacing: 2px; }
-  .toolGroup .gbtns { display: flex; gap: 4px; }
-  .toolBtn {
-    width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    position: relative; border-radius: var(--r-md); padding: 0;
-  }
-  .toolBtn .icon {
-    width: 22px; height: 22px; display: grid; place-items: center;
-    background: rgba(255,255,255,.06); border-radius: 5px; font-size: 14px; line-height: 1;
-  }
-  .toolBtn .tname { font-size: var(--fs-sm); line-height: 1.1; }
-  .toolBtn .price { font-size: var(--fs-xs); color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1; }
-  .toolBtn .key { position: absolute; top: 2px; right: 4px; font-size: 9px; color: var(--text-mute); }
-  .toolBtn.active { border-color: var(--gold); background: rgba(255,207,94,.15); }
-  .toolBtn.active::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--gold); border-radius: 1px; }
-  .toolBtn.locked { opacity: .45; }
-  .toolBtn.locked .lockTag { display: block; }
-  .toolBtn .lockTag { display: none; position: absolute; bottom: 2px; left: 4px; font-size: 9px; color: #ffb0a0; }
-
-  #rciBox { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 8px; border-left: 1px solid var(--border); flex: 0 0 auto; }
-  #rciBox .rci { display: flex; align-items: center; gap: 5px; font-size: var(--fs-xs); }
-  #rciBox .bar { width: 54px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; position: relative; }
-  #rciBox .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; transition: all .4s; }
+  #catBtns { display: flex; gap: 5px; }
+  .catBtn { width: calc(66px * var(--ui)); height: calc(56px * var(--ui)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; position: relative; font-size: var(--fs-sm); }
+  .catBtn .ci { font-size: calc(18px * var(--ui)); line-height: 1; }
+  .catBtn .ck { position: absolute; top: 1px; right: 4px; font-size: 11px; color: var(--text-mute); }
+  #rciBox { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 6px 0 10px; border-left: 2px solid var(--divider); font-size: var(--fs-xs); }
+  #rciBox .rci { display: flex; align-items: center; gap: 6px; }
+  #rciBox .bar { width: calc(84px * var(--ui)); height: 13px; position: relative; }
+  #rciBox .bar::after { content: ''; position: absolute; left: calc(50% - 1px); top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .7; }
+  #rciBox .fill { position: absolute; top: 0; bottom: 0; transition: all .4s; }
   #rciBox .r { color: var(--green); } #rciBox .c { color: var(--blue); } #rciBox .i { color: var(--gold); }
 
-  #toolInfo { width: 178px; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding-left: 10px; border-left: 1px solid var(--border); }
-  #toolInfo .ti-name { font-size: var(--fs-base); font-weight: 700; color: var(--gold); }
-  #toolInfo .ti-cost { font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
-  #toolInfo .ti-desc { font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #flyout { bottom: calc(80px * var(--ui)); left: 50%; transform: translateX(-50%); display: flex; gap: 5px; padding: 6px; }
+  #flyout:empty { display: none; }
+  .toolBtn { width: calc(80px * var(--ui)); height: calc(70px * var(--ui)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; position: relative; }
+  .toolBtn .icon { font-size: calc(19px * var(--ui)); line-height: 1; }
+  .toolBtn .tname { font-size: var(--fs-sm); line-height: 1.15; }
+  .toolBtn .price { font-size: var(--fs-xs); color: var(--gold); line-height: 1; }
+  .toolBtn .price.no { color: var(--red); }
+  .toolBtn .key { position: absolute; top: 1px; right: 4px; font-size: 11px; color: var(--text-mute); font-family: Consolas, monospace; }
+  .toolBtn.locked { opacity: .5; }
+  .toolBtn.poor { filter: saturate(.35); }
+
+  #toolCard { bottom: calc(160px * var(--ui)); left: 50%; transform: translateX(-50%); width: calc(300px * var(--ui)); padding: 8px 12px; font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); display: none; }
+  #toolCard.show { display: block; }
+  #toolCard .tc-head { display: flex; justify-content: space-between; align-items: baseline; }
+  #toolCard .tc-name { color: var(--gold); font-weight: 700; font-size: var(--fs-base); }
+  #toolCard .tc-row { display: flex; justify-content: space-between; }
+  #toolCard .tc-lock { color: var(--amber); }
 
   /* ---------- 小地图 ---------- */
-  #minimapBox { right: 12px; bottom: 12px; padding: 6px; }
-  #minimap { width: 148px; height: 148px; display: block; image-rendering: pixelated; border-radius: var(--r-sm); cursor: crosshair; }
+  #minimapBox { right: 8px; bottom: 8px; padding: 6px; }
+  #minimap { width: calc(150px * var(--ui)); height: calc(150px * var(--ui)); display: block; image-rendering: pixelated; cursor: crosshair; }
   #minimapTitle { font-size: var(--fs-xs); color: var(--text-mute); text-align: center; margin-top: 4px; }
-  #minimapLegend { display: flex; justify-content: center; gap: 7px; margin-top: 4px; font-size: 10px; color: var(--text-mute); }
+  #minimapLegend { display: flex; justify-content: center; gap: 7px; margin-top: 3px; font-size: var(--fs-xs); color: var(--text-mute); flex-wrap: wrap; max-width: calc(150px * var(--ui)); }
   #minimapLegend span { display: flex; align-items: center; gap: 3px; }
-  #minimapLegend i { width: 8px; height: 8px; display: inline-block; border: 1px solid rgba(0,0,0,.5); }
+  #minimapLegend i { width: 9px; height: 9px; display: inline-block; border: 1px solid rgba(0,0,0,.5); }
 
-  /* ---------- 悬停信息（跟随鼠标） ---------- */
+  /* ---------- 悬停信息 ---------- */
   #tooltip {
-    position: fixed; left: 0; top: 0; z-index: 22;
-    padding: 9px 12px; font-size: var(--fs-md); line-height: 1.6;
-    max-width: 300px; pointer-events: none; white-space: pre-line; display: none;
-    color: var(--text-dim); background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--r-md); backdrop-filter: blur(8px); box-shadow: var(--shadow-sm);
+    position: fixed; left: 0; top: 0; z-index: 22; padding: 8px 11px; font-size: var(--fs-sm); line-height: 1.6;
+    max-width: calc(300px * var(--ui)); pointer-events: none; white-space: pre-line; display: none; color: var(--text-dim);
   }
-  #tooltip .tt-title { color: var(--gold); font-weight: 700; font-size: var(--fs-base); margin-bottom: 2px; }
+  #tooltip .tt-title { color: var(--gold); font-weight: 700; font-size: var(--fs-md); margin-bottom: 2px; }
 
-  /* ---------- 右侧面板 ---------- */
-  .panel { top: 66px; right: 12px; width: 320px; padding: 12px 14px 14px; display: none; }
-  .panel.show { display: block; animation: panelIn .18s ease-out; }
-  @keyframes panelIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  /* ---------- 右侧栏面板（预算/统计/成就/消息，一次一个） ---------- */
+  .panel { top: calc(64px * var(--ui) + 8px); right: 8px; width: calc(300px * var(--ui)); padding: 10px 12px 12px; display: none; max-height: calc(100vh - 330px * var(--ui)); overflow-y: auto; }
+  .panel.show { display: block; }
   .panelHead { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
   .panelHead h3 { font-size: var(--fs-base); color: var(--gold); font-weight: 700; }
-  .panelClose { width: 22px; height: 22px; padding: 0; font-size: var(--fs-md); line-height: 1; color: var(--text-mute); }
-  .panelClose:hover { color: var(--text); }
+  .panelClose { width: 24px; height: 24px; padding: 0; line-height: 1; color: var(--text-mute); }
   .panel .row { display: flex; justify-content: space-between; font-size: var(--fs-md); padding: 3px 0; }
   .panel .row .lab { color: var(--text-dim); }
-  .panel .row .num { font-variant-numeric: tabular-nums; font-weight: 700; }
-  .panel .sep { border-top: 1px solid var(--border); margin: 8px 0; }
+  .panel .row .num { font-weight: 700; }
+  .panel .sep { border-top: 2px solid var(--divider); margin: 8px 0; }
   .panel input[type=range] { width: 100%; accent-color: var(--gold); }
+  .panel .hint { font-size: var(--fs-xs); color: var(--text-mute); margin-top: 6px; line-height: 1.5; }
   .hbarRow { margin: 5px 0; }
   .hbarRow .hl { display: flex; justify-content: space-between; font-size: var(--fs-sm); margin-bottom: 2px; color: var(--text-dim); }
-  .hbarRow .hbar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; position: relative; }
-  .hbarRow .hbar::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0,0,0,.28) 7px 8px);
-  }
-  .hbarRow .hfill { height: 100%; border-radius: 2px; transition: width .5s; }
-  .budgetBars { margin: 8px 0 2px; }
+  .hbarRow .hbar { height: 11px; }
   .bbRow { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-dim); padding: 2px 0; }
-  .bbRow .bbBar { flex: 1; height: 6px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
-  .bbRow .bbBar i { display: block; height: 100%; width: 0; border-radius: 2px; transition: width .4s; }
-  .achSummary { font-size: var(--fs-sm); color: var(--text-dim); margin-bottom: 8px; }
-  .achSummary .hbar { height: 6px; background: rgba(255,255,255,.1); border-radius: 2px; margin-top: 4px; overflow: hidden; }
-  .achSummary .hfill { height: 100%; width: 0; background: var(--gold); transition: width .4s; }
+  .bbRow .bbBar { flex: 1; height: 11px; }
   .hf-edu { background: #59d95c; } .hf-health { background: #ff7a9a; } .hf-safety { background: #4aa8ff; }
-  .hf-leisure { background: #9fce6a; } .hf-pol { background: #a88f50; } .hf-cong { background: #ff6a4a; }
-  .hf-lv { background: var(--gold); }
-  .achGrid { display: grid; grid-template-columns: 1fr; gap: 5px; max-height: 46vh; overflow-y: auto; }
-  .achItem { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-sm); background: rgba(255,255,255,0.05); font-size: var(--fs-sm); }
+  .hf-leisure { background: #9fce6a; } .hf-pol { background: #a88f50; } .hf-cong { background: #ff6a4a; } .hf-lv { background: var(--gold); }
+  /* 趋势 */
+  .spark { display: grid; grid-template-columns: calc(52px * var(--ui)) 1fr calc(70px * var(--ui)); align-items: center; gap: 6px; font-size: var(--fs-sm); padding: 4px 0; border-top: 1px solid var(--divider); }
+  .spark:first-of-type { border-top: 0; }
+  .spark .sl { color: var(--text-mute); }
+  .spark svg { width: 100%; height: 28px; display: block; }
+  .spark b { text-align: right; }
+  .sparkNote { font-size: var(--fs-xs); color: var(--text-mute); margin-top: 2px; }
+  /* 成就 */
+  .achSummary { font-size: var(--fs-sm); color: var(--text-dim); margin-bottom: 8px; }
+  .achSummary .hbar { height: 10px; margin-top: 4px; }
+  .achSummary .hbar i { background: var(--gold); }
+  .achGrid { display: grid; gap: 5px; }
+  .achItem { display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: rgba(255,255,255,0.05); font-size: var(--fs-sm); }
   .achItem .ico { font-size: 16px; }
-  .achItem.locked { opacity: 0.42; }
+  .achItem.locked { opacity: 0.45; }
   .achItem .an { font-weight: 700; }
   .achItem .ad { color: var(--text-mute); }
   .achItem .ab { margin-left: auto; color: var(--gold); white-space: nowrap; }
+  /* 消息中心 */
+  .msgItem { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--divider); font-size: var(--fs-sm); }
+  .msgItem:first-child { border-top: 0; }
+  .msgItem .mbar { width: 4px; align-self: stretch; background: #666; flex: 0 0 4px; }
+  .msgItem.bad .mbar { background: var(--red); } .msgItem.good .mbar { background: var(--green); } .msgItem.gold .mbar { background: var(--gold); }
+  .msgItem .mt { flex: 1; color: var(--text-dim); line-height: 1.45; }
+  .msgItem .when { font-size: var(--fs-xs); color: var(--text-mute); }
+  .msgItem .x { background: #4a4a4a; padding: 0 4px; font-size: var(--fs-xs); margin-left: 4px; }
+  .msgItem button { font-size: var(--fs-xs); padding: 2px 6px; }
+  .msgEmpty { color: var(--text-mute); font-size: var(--fs-sm); padding: 8px 0; }
 
   /* ---------- 月报 ---------- */
-  #monthBrief {
-    right: 12px; bottom: 190px; width: 230px; padding: 11px 13px;
-    display: none; z-index: 18; animation: panelIn .18s ease-out;
-  }
+  #monthBrief { right: 8px; bottom: calc(205px * var(--ui)); width: calc(232px * var(--ui)); padding: 9px 12px; display: none; z-index: 18; }
   #monthBrief.show { display: block; }
-  #monthBrief h4 { font-size: var(--fs-base); color: var(--gold); margin-bottom: 5px; font-weight: 700; }
-  #monthBrief .mb-row { display: flex; justify-content: space-between; font-size: var(--fs-md); padding: 2px 0; }
+  #monthBrief h4 { font-size: var(--fs-md); color: var(--gold); margin-bottom: 4px; }
+  #monthBrief .mb-row { display: flex; justify-content: space-between; font-size: var(--fs-sm); padding: 2px 0; }
   #monthBrief .mb-row span:first-child { color: var(--text-dim); }
-  #monthBrief .mb-row b { font-variant-numeric: tabular-nums; }
 
-  /* ---------- Toast ---------- */
-  #toasts { top: 66px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
-  .toast {
-    background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--border);
-    border-radius: var(--r-md); padding: 7px 14px; font-size: var(--fs-base);
-    display: flex; gap: 8px; align-items: center;
-    animation: tin .25s ease-out; box-shadow: var(--shadow-sm);
-  }
+  /* ---------- Toast（左上，目标面板下方） ---------- */
+  #toasts { top: calc(150px * var(--ui)); left: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; z-index: 30; max-width: calc(340px * var(--ui)); }
+  .toast { padding: 6px 12px; font-size: var(--fs-md); display: flex; gap: 8px; align-items: center; border-left: 4px solid #666; pointer-events: auto; }
   .toast.good { border-left-color: var(--green); }
   .toast.bad { border-left-color: var(--red); }
-  .toast.gold { border-left-color: var(--gold); background: rgba(70,56,18,.94); }
-  .toast.out { opacity: 0; transform: translateY(-8px); transition: all .35s; }
-  @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  .toast.gold { border-left-color: var(--gold); background: rgba(70,56,18,.96); }
+  .toast .tx { background: #4a4a4a; padding: 0 5px; font-size: var(--fs-xs); }
+  .toast button { font-size: var(--fs-xs); padding: 1px 6px; margin-left: 4px; }
+  .toast.out { opacity: 0; transition: opacity .35s; }
 
   /* ---------- 弹窗 ---------- */
   .modalWrap { position: absolute; inset: 0; background: rgba(5,8,16,0.66); display: flex; align-items: center; justify-content: center; z-index: 50; }
-  .modal { width: 470px; max-width: 92vw; padding: 26px 30px; }
-  .modal h1 { font-size: 24px; color: var(--gold); text-align: center; letter-spacing: 4px; margin-bottom: 4px; }
-  .modal .sub { text-align: center; color: var(--text-mute); font-size: var(--fs-md); margin-bottom: 16px; letter-spacing: 6px; }
-  .modal p { font-size: var(--fs-base); line-height: 1.8; color: var(--text); margin: 8px 0; }
+  .modal { width: calc(480px * var(--ui)); max-width: 92vw; max-height: 90vh; overflow-y: auto; padding: 24px 28px; }
+  .modal h1 { font-size: calc(24px * var(--ui)); color: var(--gold); text-align: center; letter-spacing: 4px; margin-bottom: 4px; text-shadow: 1px 1px 0 rgba(0,0,0,.75); }
+  .modal h2 { font-size: var(--fs-xl); color: var(--gold); text-align: center; margin-bottom: 10px; text-shadow: 1px 1px 0 rgba(0,0,0,.75); }
+  .modal .sub { text-align: center; color: var(--text-mute); font-size: var(--fs-md); margin-bottom: 14px; letter-spacing: 4px; }
+  .modal p { font-size: var(--fs-base); line-height: 1.8; margin: 8px 0; }
   .modal .hint { color: var(--text-dim); font-size: var(--fs-md); }
   .modal input[type=text] {
-    width: 100%; padding: 9px 12px; font-size: var(--fs-lg); border-radius: var(--r-sm);
-    border: 1px solid var(--border); background: rgba(255,255,255,0.07); color: var(--text); outline: none; user-select: text;
+    width: 100%; padding: 9px 12px; font-size: var(--fs-lg); color: var(--text); outline: none; user-select: text;
+    background: var(--slot); border: 2px solid var(--edge); box-shadow: inset 2px 2px 0 var(--slot-in), inset -2px -2px 0 #4a4a4a;
   }
   .modal input[type=text]:focus { border-color: var(--gold); }
-  .modal .bigBtn {
-    width: 100%; padding: 11px; font-size: 16px; font-weight: 700; letter-spacing: 6px;
-    background: rgba(255,207,94,0.25); border: 1px solid var(--gold); border-radius: var(--r-md); margin-top: 14px;
-  }
-  .modal .bigBtn:hover { background: rgba(255,207,94,0.4); }
+  .modal .bigBtn { width: 100%; padding: 11px; font-size: var(--fs-lg); font-weight: 700; letter-spacing: 6px; margin-top: 14px; }
   .modal .closeRow { text-align: center; margin-top: 14px; }
-  .modal .closeRow button { padding: 6px 26px; font-size: var(--fs-base); }
-  .kbd { display: inline-block; background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 6px; font-size: var(--fs-sm); margin: 0 2px; }
+  .modal .closeRow button { padding: 6px 26px; }
   .stepDots { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
-  .stepDots i { width: 18px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.18); }
+  .stepDots i { width: 18px; height: 4px; background: rgba(255,255,255,.18); }
   .stepDots i.on { background: var(--gold); }
+  .keyTable { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px; font-size: var(--fs-sm); color: var(--text-dim); margin: 8px 0; align-items: center; }
+  .keyTable .kbd { text-align: center; }
+  .setRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 2px solid var(--divider); font-size: var(--fs-md); }
+  .setRow:first-of-type { border-top: 0; }
+  .setRow .opts { display: flex; gap: 4px; }
+  .setRow .opts button { padding: 3px 9px; font-size: var(--fs-sm); }
 
-  #fps { position: absolute; left: 12px; top: 10px; font-size: var(--fs-xs); color: rgba(255,255,255,0.35); z-index: 5; font-variant-numeric: tabular-nums; }
-  #assetChip { position: absolute; left: 12px; top: 26px; font-size: var(--fs-xs); color: var(--text-mute); z-index: 5; font-variant-numeric: tabular-nums; }
+  #fps { position: absolute; left: 8px; font-size: var(--fs-xs); color: rgba(255,255,255,0.55); z-index: 5; text-shadow: 1px 1px 0 rgba(0,0,0,.9); display: none; font-family: Consolas, monospace; }
+  #fps { bottom: 8px; }
+  body.debug #fps { display: block; }
 
-  /* ---------- 响应式 ---------- */
+  /* ---------- 建筑图鉴 ---------- */
+  #catalogModal { width: calc(940px * var(--ui)); max-width: 96vw; padding: 18px 22px 14px; display: flex; flex-direction: column; }
+  #catalogGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(148px * var(--ui)), 1fr)); gap: 10px; overflow-y: auto; padding: 4px 6px 6px 2px; }
+  #catalogGrid::-webkit-scrollbar { width: 10px; }
+  #catalogGrid::-webkit-scrollbar-track { background: var(--slot); }
+  #catalogGrid::-webkit-scrollbar-thumb { background: #5a5a5a; border: 2px solid var(--edge); }
+  .catCard { background: #232323; border: 2px solid var(--edge); box-shadow: inset 2px 2px 0 #4a4a4a, inset -2px -2px 0 #101010; padding: 6px 6px 8px; cursor: pointer; text-align: center; position: relative; }
+  .catCard:hover { background: #333; }
+  .catCard.active { box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
+  .catCard.locked { opacity: .5; }
+  .catCard canvas { display: block; width: 100%; height: calc(96px * var(--ui)); image-rendering: pixelated; }
+  .catCard .catName { font-size: var(--fs-base); font-weight: 700; margin-top: 3px; text-shadow: 1px 1px 0 #000; }
+  .catCard .catCost { font-size: var(--fs-xs); color: var(--gold); margin-top: 1px; }
+  .catCard .catSize { font-size: var(--fs-xs); color: var(--text-mute); }
+  .catCard .catLock { position: absolute; top: 4px; right: 4px; font-size: var(--fs-xs); background: var(--slot); padding: 1px 4px; border: 1px solid #555; }
+  .catGroup { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--gold); letter-spacing: 2px; text-shadow: 1px 1px 0 #000; border-bottom: 2px solid #4a4a4a; padding: 6px 0 3px; margin-top: 2px; }
+
+  /* ---------- 响应式：窄屏保留数值，只收起标签与次要信息 ---------- */
   @media (max-width: 1440px) {
-    #topbar { gap: 8px; }
-    .stat { padding: 4px 7px; gap: 6px; }
-    .lvBar { display: none; }
+    #alerts { max-width: calc(100vw - 40px); }
+    .lvBar { width: calc(48px * var(--ui)); }
   }
-  @media (max-width: 1240px) {
+  @media (max-width: 1280px) {
+    #goals { display: none; }
+    #toasts { top: calc(110px * var(--ui)); }
     .stat .label { display: none; }
-    #toolInfo { display: none; }
-    #toolGroupWrap { gap: 6px; }
-    .toolBtn { width: 54px; height: 54px; }
+    .tbClock #seasonChip { display: none; }
   }
   @media (max-width: 1060px) {
     #topbar { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
-    .tbClock { border-left: none; }
-    #dateVal { display: none; }
-  }
-  @media (max-width: 880px) {
-    .tbStats .stat:nth-child(3), .tbStats .stat:nth-child(4) { display: none; }
+    .tbBrand { border-right: 0; }
     #rciBox { display: none; }
-    #minimap { width: 118px; height: 118px; }
-    #minimapTitle, #minimapLegend { display: none; }
-    .panel { width: min(320px, calc(100vw - 20px)); }
+    #minimap { width: calc(118px * var(--ui)); height: calc(118px * var(--ui)); }
+    #minimapLegend { display: none; }
   }
-  @media (max-width: 640px) {
-    #topBtns button:nth-child(3), #topBtns button:nth-child(5) { display: none; }
-    #speedBox button { width: 26px; }
+  @media (max-width: 760px) {
+    .catBtn { width: calc(52px * var(--ui)); }
+    .catBtn span:not(.ci):not(.ck) { display: none; }
+    .stat .sub { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
-
-  /* ============================================================
-   * MC 像素皮肤：硬边框 / 无圆角 / 内外斜角 / 文字阴影
-   * ============================================================ */
-  :root { --r-sm: 0; --r-md: 0; --r-lg: 0; }
-  .kbd { border-radius: 0; }
-  .card {
-    background: rgba(43, 43, 43, 0.94);
-    border: 2px solid #131313;
-    border-radius: 0;
-    box-shadow: inset 2px 2px 0 #565656, inset -2px -2px 0 #1b1b1b, 0 4px 0 rgba(0,0,0,.28);
-    backdrop-filter: none;
-  }
-  button {
-    background: #4a4a4a;
-    border: 2px solid #131313;
-    border-radius: 0;
-    box-shadow: inset 2px 2px 0 #707070, inset -2px -2px 0 #262626;
-  }
-  button:hover { background: #5c5c5c; border-color: #131313; }
-  button:active { box-shadow: inset 2px 2px 0 #262626, inset -2px -2px 0 #707070; transform: none; }
-  button.active { background: #6b6b6b; border-color: #131313; box-shadow: inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
-  #levelBadge, .stat .ico, .toolBtn .icon, #minimap, .hbar, .bbBar, .bbBar i, .lvBar, .hfill, .panel input[type=range],
-  .toolBtn.active::after, .stepDots i, #toolGroupWrap::-webkit-scrollbar-thumb, .toast, .achItem, #rciBox .bar, #rciBox .fill { border-radius: 0; }
-  /* 进度条：MC 凹槽（深色底 + 硬边框 + 内阴影） */
-  .lvBar, .hbar, .achSummary .hbar, .bbRow .bbBar, #rciBox .bar {
-    box-sizing: border-box;
-    background: #1a1a1a;
-    border: 2px solid #131313;
-    box-shadow: inset 1px 1px 0 #0d0d0d;
-  }
-  .lvBar { height: 7px; }
-  .hbarRow .hbar, .achSummary .hbar { height: 10px; }
-  .bbRow .bbBar { height: 10px; }
-  #rciBox .bar { height: 12px; }
-  .stat .ico, .toolBtn .icon {
-    background: #232323;
-    box-shadow: inset 2px 2px 0 #101010, inset -2px -2px 0 #4a4a4a;
-  }
-  .toolBtn.active { border-color: #131313; box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
-  .toolBtn.active::after { height: 3px; }
-  #speedBox button.active { border-color: #131313; box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
-  .panelClose { box-shadow: none; }
-  .modal input[type=text] {
-    background: #1a1a1a; border: 2px solid #131313; border-radius: 0;
-    box-shadow: inset 2px 2px 0 #0d0d0d, inset -2px -2px 0 #4a4a4a;
-  }
-  #cityName, .stat .val, .panelHead h3, .toolBtn .tname, .gname, #levelBadge, .modal h1, .modal .sub {
-    text-shadow: 1px 1px 0 rgba(0,0,0,.75);
-  }
-  .toast { border-width: 2px; border-left-width: 4px; }
-  #fps, #assetChip { text-shadow: 1px 1px 0 rgba(0,0,0,.9); }
-
-  /* ---------- 建筑图鉴 ---------- */
-  #catalogModal { width: 940px; max-width: 96vw; max-height: 90vh; padding: 18px 22px 14px; display: flex; flex-direction: column; }
-  #catalogGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; overflow-y: auto; padding: 4px 6px 6px 2px; }
-  #catalogGrid::-webkit-scrollbar { width: 10px; }
-  #catalogGrid::-webkit-scrollbar-track { background: #1a1a1a; }
-  #catalogGrid::-webkit-scrollbar-thumb { background: #5a5a5a; border: 2px solid #131313; }
-  .catCard {
-    background: #232323; border: 2px solid #131313; border-radius: 0;
-    box-shadow: inset 2px 2px 0 #4a4a4a, inset -2px -2px 0 #101010;
-    padding: 6px 6px 8px; cursor: pointer; text-align: center; transition: background .1s;
-    position: relative;
-  }
-  .catCard:hover { background: #333; box-shadow: inset 2px 2px 0 #6a6a6a, inset -2px -2px 0 #101010; }
-  .catCard.active { border-color: #131313; box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #8d8d8d, inset -2px -2px 0 #262626; }
-  .catCard.locked { opacity: .5; }
-  .catCard canvas { display: block; width: 100%; height: 96px; image-rendering: pixelated; }
-  .catCard .catName { font-size: var(--fs-base); font-weight: 700; margin-top: 3px; text-shadow: 1px 1px 0 #000; }
-  .catCard .catCost { font-size: var(--fs-xs); color: var(--gold); margin-top: 1px; }
-  .catCard .catSize { font-size: var(--fs-xs); color: var(--text-mute); }
-  .catCard .catLock { position: absolute; top: 4px; right: 4px; font-size: 11px; background: #1a1a1a; padding: 1px 4px; border: 1px solid #555; }
-  .catGroup { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--gold); letter-spacing: 2px; text-shadow: 1px 1px 0 #000;
-    border-bottom: 1px solid #4a4a4a; padding: 6px 0 3px; margin-top: 2px; }
-  #catalogModal .closeRow button { min-width: 120px; }
 </style>
 </head>
 <body>
 <canvas id="renderCanvas"></canvas>
 <div id="fps"></div>
-<div id="assetChip">🧱 —</div>
 
-<!-- 顶栏：品牌 / 核心指标 / 时间与控制 -->
+<!-- 顶栏：城市 / 核心指标 / 时间 / 功能按钮 -->
 <div id="topbar" class="hud card">
   <div class="tbBrand">
-    <span id="cityName">新城</span>
-    <span id="levelBadge" class="lv lv1">🏕️ Lv1 荒野营地</span>
-    <div class="lvBar" title="进化进度"><i id="lvFill"></i></div>
+    <span id="cityName" class="sh">新城</span>
+    <div class="lvRow">
+      <span id="levelBadge" class="lv1">Lv1 荒野营地</span>
+      <div class="lvBar slot" title="进化进度（人口）"><i id="lvFill"></i></div>
+      <span id="lvText" class="num">0/100</span>
+    </div>
   </div>
   <div class="tbStats">
-    <div class="stat" id="statMoney" title="资金">
-      <span class="ico">💰</span>
-      <div class="body"><span class="label">资金</span><span class="val" id="moneyVal">¥20000</span></div>
+    <div class="stat" id="statMoney" title="资金 · 点击打开市政预算">
+      <span class="label">💰 资金</span><span class="val num" id="moneyVal">¥22,000</span><span class="sub num" id="moneySub">本月 —</span>
     </div>
-    <div class="stat" id="statPop" title="人口">
-      <span class="ico">👥</span>
-      <div class="body"><span class="label">人口</span><span class="val" id="popVal">0</span></div>
+    <div class="stat" id="statPop" title="人口 · 点击打开城市统计">
+      <span class="label">👥 人口</span><span class="val num" id="popVal">0</span><span class="sub num" id="popSub">—</span>
     </div>
-    <div class="stat" id="statHappy" title="幸福度">
-      <span class="ico">😊</span>
-      <div class="body"><span class="label">幸福</span><span class="val" id="happyVal">55</span></div>
+    <div class="stat" id="statHappy" title="幸福度 · 点击打开城市统计">
+      <span class="label">😊 幸福</span><span class="val num" id="happyVal">55</span><span class="sub num" id="happySub">—</span>
     </div>
-    <div class="stat" id="statEmp" title="就业率">
-      <span class="ico">💼</span>
-      <div class="body"><span class="label">就业</span><span class="val" id="empVal">100%</span></div>
+    <div class="stat" id="statEmp" title="就业率 · 点击打开城市统计">
+      <span class="label">💼 就业</span><span class="val num" id="empVal">100%</span><span class="sub num" id="empSub">—</span>
     </div>
   </div>
   <div class="tbClock">
     <span id="seasonChip">🌸春 ☀️晴</span>
-    <span id="dateVal">2027.01</span>
+    <span id="dateVal" class="num">2027.01</span>
   </div>
   <div id="speedBox">
-    <button id="spd0" title="暂停 (F2)">⏸</button>
-    <button id="spd1" class="active" title="正常">▶</button>
-    <button id="spd2" title="快速">▶▶</button>
-    <button id="spd3" title="极速">▶▶▶</button>
+    <button id="spd0" title="暂停 (F2)" aria-label="暂停">❚❚</button>
+    <button id="spd1" class="active" title="正常" aria-label="正常速度">▶</button>
+    <button id="spd2" title="快速" aria-label="快速">▶▶</button>
+    <button id="spd3" title="极速" aria-label="极速">▶▶▶</button>
   </div>
   <div id="topBtns">
-    <button id="btnTraffic" title="交通热力视图 (H)">🚗</button>
-    <button id="btnBudget" title="市政预算">💰</button>
-    <button id="btnStats" title="城市统计">📊</button>
-    <button id="btnAch" title="成就与目标">🏆</button>
-    <button id="btnCatalog" title="建筑图鉴 (P)">📖</button>
-    <button id="btnHelp" title="操作说明">❔</button>
-    <button id="btnMute" title="声音开关">🔊</button>
+    <button id="btnView" title="覆盖视图 (H 切换交通)"><span>🗺️</span><span id="viewName">常规</span></button>
+    <button id="btnBudget" title="市政预算" aria-label="市政预算">📒</button>
+    <button id="btnStats" title="城市统计与趋势" aria-label="城市统计">📊</button>
+    <button id="btnAch" title="成就与目标" aria-label="成就">🏆</button>
+    <button id="btnMsgs" title="消息中心" aria-label="消息中心">🔔<span class="dot" id="msgDot">0</span></button>
+    <button id="btnCatalog" title="建筑图鉴 (P)" aria-label="建筑图鉴">📖</button>
+    <button id="btnSettings" title="设置" aria-label="设置">⚙️</button>
+    <button id="btnHelp" title="操作说明" aria-label="操作说明">❔</button>
+    <button id="btnMute" title="声音开关" aria-label="声音开关">🔊</button>
   </div>
 </div>
 
-<!-- 底部工具栏 -->
+<div id="viewMenu" class="hud card"></div>
+
+<!-- 告警胶囊（缺电/缺水/失业/火灾/破产/疫情/拥堵），点击定位 -->
+<div id="alerts" class="hud"></div>
+
+<!-- 市长目标 -->
+<div id="goals" class="hud card">
+  <div class="ttl sh" id="goalsHead">市长目标 <small>点击收起</small></div>
+  <div id="goalList"></div>
+</div>
+
+<!-- 底部：分类栏 + 子菜单 + 工具卡 -->
+<div id="toolCard" class="hud card"></div>
+<div id="flyout" class="hud card"></div>
 <div id="toolbar" class="hud card"></div>
 
 <!-- 小地图 -->
 <div id="minimapBox" class="hud card">
-  <canvas id="minimap" width="148" height="148"></canvas>
-  <div id="minimapTitle">城市地图 · 点击跳转</div>
-  <div id="minimapLegend">
-    <span><i style="background:#3faf49"></i>住宅</span>
-    <span><i style="background:#3f8fd9"></i>商业</span>
-    <span><i style="background:#c9a52f"></i>工业</span>
-    <span><i style="background:#ff7030"></i>拥堵</span>
-  </div>
+  <canvas id="minimap" width="64" height="64"></canvas>
+  <div id="minimapTitle">城市地图 · 常规</div>
+  <div id="minimapLegend"></div>
 </div>
 
 <!-- 悬停信息 -->
@@ -430,36 +398,44 @@
 
 <!-- 预算面板 -->
 <div id="panelBudget" class="panel hud card">
-  <div class="panelHead"><h3>💰 市政预算</h3><button class="panelClose" data-panel="panelBudget" aria-label="关闭">✕</button></div>
+  <div class="panelHead"><h3>📒 市政预算</h3><button class="panelClose" data-panel="panelBudget" aria-label="关闭">✕</button></div>
   <div class="row"><span class="lab">住宅税收入</span><span class="num" id="incR">¥0</span></div>
   <div class="row"><span class="lab">商业税收入</span><span class="num" id="incC">¥0</span></div>
   <div class="row"><span class="lab">工业税收入</span><span class="num" id="incI">¥0</span></div>
-  <div class="row"><span class="lab">月总收入</span><span class="num" id="incT" style="color:var(--green)">¥0</span></div>
-  <div class="row"><span class="lab">月总支出</span><span class="num" id="expT" style="color:var(--red)">¥0</span></div>
+  <div class="row"><span class="lab">月总收入</span><span class="num up" id="incT">¥0</span></div>
+  <div class="row"><span class="lab">月总支出</span><span class="num dn" id="expT">¥0</span></div>
   <div class="row"><span class="lab">月结余</span><span class="num" id="netT">¥0</span></div>
   <div class="row"><span class="lab">较上月</span><span class="num" id="netDelta" style="color:var(--text-mute)">—</span></div>
-  <div class="budgetBars">
-    <div class="bbRow"><span>收入</span><div class="bbBar"><i id="bbInc" style="background:var(--green)"></i></div></div>
-    <div class="bbRow"><span>支出</span><div class="bbBar"><i id="bbExp" style="background:var(--red)"></i></div></div>
+  <div style="margin:8px 0 2px">
+    <div class="bbRow"><span>收入</span><div class="bbBar slot"><i id="bbInc" style="background:var(--green)"></i></div></div>
+    <div class="bbRow"><span>支出</span><div class="bbBar slot"><i id="bbExp" style="background:var(--red)"></i></div></div>
   </div>
   <div class="sep"></div>
-  <div class="row"><span class="lab">税率（%）： <b id="taxLabel">9</b></span><span class="num" style="color:var(--text-mute);font-size:var(--fs-xs)">9% 为心理平衡点</span></div>
+  <div class="row"><span class="lab">税率（%）：<b id="taxLabel" class="num">9</b></span><span style="color:var(--text-mute);font-size:var(--fs-xs)">9% 为心理平衡点</span></div>
   <input type="range" id="taxSlider" min="0" max="20" step="1" value="9">
-  <div class="hint" style="font-size:var(--fs-xs);color:var(--text-mute);margin-top:6px">高税收来钱快但市民会不高兴；赤字时民生服务停摆。</div>
+  <div class="hint">高税收来钱快但市民会不高兴；赤字时民生服务停摆。</div>
 </div>
 
-<!-- 统计面板 -->
+<!-- 统计面板（含 24 个月趋势） -->
 <div id="panelStats" class="panel hud card">
   <div class="panelHead"><h3>📊 城市统计</h3><button class="panelClose" data-panel="panelStats" aria-label="关闭">✕</button></div>
-  <div class="row"><span class="lab">城市等级</span><span class="num" id="lvStat" style="color:var(--gold)">Lv1 荒野营地</span></div>
-  <div class="hbarRow"><div class="hl"><span>进化进度（人口）</span><span id="vLv">0 / 100</span></div><div class="hbar"><div class="hfill hf-lv" id="bLv"></div></div></div>
+  <div>
+    <div class="spark"><span class="sl">人口</span><svg id="spPop" viewBox="0 0 150 28" preserveAspectRatio="none"></svg><b class="num" id="spPopV">0</b></div>
+    <div class="spark"><span class="sl">资金</span><svg id="spMoney" viewBox="0 0 150 28" preserveAspectRatio="none"></svg><b class="num" id="spMoneyV">0</b></div>
+    <div class="spark"><span class="sl">幸福</span><svg id="spHappy" viewBox="0 0 150 28" preserveAspectRatio="none"></svg><b class="num" id="spHappyV">0</b></div>
+    <div class="spark"><span class="sl">月结余</span><svg id="spNet" viewBox="0 0 150 28" preserveAspectRatio="none"></svg><b class="num" id="spNetV">0</b></div>
+    <div class="sparkNote" id="sparkNote">近 24 个月 · 月结后开始记录</div>
+  </div>
   <div class="sep"></div>
-  <div class="hbarRow"><div class="hl"><span>教育覆盖</span><span id="vEdu">0%</span></div><div class="hbar"><div class="hfill hf-edu" id="bEdu"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>医疗覆盖</span><span id="vHealth">0%</span></div><div class="hbar"><div class="hfill hf-health" id="bHealth"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>治安覆盖</span><span id="vSafety">0%</span></div><div class="hbar"><div class="hfill hf-safety" id="bSafety"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>休闲覆盖</span><span id="vLeisure">0%</span></div><div class="hbar"><div class="hfill hf-leisure" id="bLeisure"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>污染程度</span><span id="vPol">0%</span></div><div class="hbar"><div class="hfill hf-pol" id="bPol"></div></div></div>
-  <div class="hbarRow"><div class="hl"><span>交通拥堵</span><span id="vCong">0%</span></div><div class="hbar"><div class="hfill hf-cong" id="bCong"></div></div></div>
+  <div class="row"><span class="lab">城市等级</span><span class="num" id="lvStat" style="color:var(--gold)">Lv1 荒野营地</span></div>
+  <div class="hbarRow"><div class="hl"><span>进化进度（人口）</span><span id="vLv" class="num">0 / 100</span></div><div class="hbar slot"><i class="hf-lv" id="bLv"></i></div></div>
+  <div class="sep"></div>
+  <div class="hbarRow"><div class="hl"><span>教育覆盖</span><span id="vEdu" class="num">0%</span></div><div class="hbar slot"><i class="hf-edu" id="bEdu"></i></div></div>
+  <div class="hbarRow"><div class="hl"><span>医疗覆盖</span><span id="vHealth" class="num">0%</span></div><div class="hbar slot"><i class="hf-health" id="bHealth"></i></div></div>
+  <div class="hbarRow"><div class="hl"><span>治安覆盖</span><span id="vSafety" class="num">0%</span></div><div class="hbar slot"><i class="hf-safety" id="bSafety"></i></div></div>
+  <div class="hbarRow"><div class="hl"><span>休闲覆盖</span><span id="vLeisure" class="num">0%</span></div><div class="hbar slot"><i class="hf-leisure" id="bLeisure"></i></div></div>
+  <div class="hbarRow"><div class="hl"><span>污染程度</span><span id="vPol" class="num">0%</span></div><div class="hbar slot"><i class="hf-pol" id="bPol"></i></div></div>
+  <div class="hbarRow"><div class="hl"><span>交通拥堵</span><span id="vCong" class="num">0%</span></div><div class="hbar slot"><i class="hf-cong" id="bCong"></i></div></div>
   <div class="sep"></div>
   <div class="row"><span class="lab">电力需求 / 容量</span><span class="num" id="powerT">0 / 0</span></div>
   <div class="row"><span class="lab">供水需求 / 容量</span><span class="num" id="waterT">0 / 0</span></div>
@@ -471,8 +447,14 @@
 <!-- 成就面板 -->
 <div id="panelAch" class="panel hud card">
   <div class="panelHead"><h3>🏆 成就与目标</h3><button class="panelClose" data-panel="panelAch" aria-label="关闭">✕</button></div>
-  <div class="achSummary">已达成 <b id="achCount">0</b> / <span id="achTotal">19</span><div class="hbar"><div class="hfill" id="achBar"></div></div></div>
+  <div class="achSummary">已达成 <b id="achCount">0</b> / <span id="achTotal">19</span><div class="hbar slot"><i id="achBar"></i></div></div>
   <div class="achGrid" id="achGrid"></div>
+</div>
+
+<!-- 消息中心 -->
+<div id="panelMsgs" class="panel hud card">
+  <div class="panelHead"><h3>🔔 消息中心</h3><button class="panelClose" data-panel="panelMsgs" aria-label="关闭">✕</button></div>
+  <div id="msgList"><div class="msgEmpty">暂无消息</div></div>
 </div>
 
 <!-- Toast -->
@@ -489,71 +471,94 @@
       <p class="hint">先给你的城市起个名字。</p>
       <input type="text" id="cityNameInput" value="阳光河谷" maxlength="12">
       <button class="bigBtn" id="btnStep1">下 一 步</button>
+      <div id="continueBox" style="display:none">
+        <button class="bigBtn" id="btnContinue" style="letter-spacing:1px;font-size:var(--fs-base)">继续上次的城市</button>
+        <p class="hint" style="text-align:center;margin-top:6px;font-size:var(--fs-xs)">开新城后，第一次月结的自动保存会覆盖旧存档</p>
+      </div>
     </div>
     <div class="step" data-step="2" style="display:none">
-      <h1 style="font-size:18px">第一步 · 修路</h1>
+      <h2>第一步 · 修路</h2>
       <div class="sub" style="letter-spacing:2px">道 路 是 城 市 的 血 脉</div>
       <p>按 <span class="kbd">1</span> 选择道路，按住左键在草地上拖画。建筑必须<b>邻路</b>，水电也沿路网传播。</p>
       <p class="hint">初始道路已经铺在市政厅门前。看不全地图？按 <span class="kbd">I</span> 切到浏览模式，左键拖动即可平移。</p>
       <button class="bigBtn" id="btnStep2">下 一 步</button>
     </div>
     <div class="step" data-step="3" style="display:none">
-      <h1 style="font-size:18px">第二步 · 通电通水，涂分区</h1>
+      <h2>第二步 · 通电通水，涂分区</h2>
       <div class="sub" style="letter-spacing:2px">楼 房 会 自 己 长 出 来</div>
       <p><span class="kbd">A</span> 火电厂、<span class="kbd">D</span> 水厂要建在路边；再用 <span class="kbd">Q</span> 涂住宅区，邻路且通水电的空地会自动长楼。</p>
-      <p class="hint">学校、医院、公园提升幸福度；消防局能阻止火灾蔓延。</p>
+      <p class="hint">左上角的"市长目标"会一步步提示你接下来做什么。</p>
       <button class="bigBtn" id="btnStart">就 职 开 市</button>
     </div>
   </div>
 </div>
 
-<!-- 帮助弹窗 -->
+<!-- 帮助弹窗（快捷键表由 TOOLS 自动生成） -->
 <div class="modalWrap" id="modalHelp" style="display:none">
   <div class="modal card">
-    <h1 style="font-size:18px">操作说明</h1>
+    <h2>操作说明</h2>
     <p class="hint">
       <span class="kbd">左键</span>建造/涂色（道路与分区可按住拖画）<br>
       <span class="kbd">I / Esc</span>浏览模式：左键拖动平移　<span class="kbd">右键拖动</span>旋转　<span class="kbd">滚轮</span>缩放<br>
-      <span class="kbd">中键 / 空格+左键</span>任意模式下平移　<span class="kbd">方向键</span>移动视角<br>
-      <span class="kbd">1 2</span>道路/桥梁　<span class="kbd">Q W E</span>三类分区　<span class="kbd">A S D</span>电厂/风电/水厂<br>
-      <span class="kbd">Z X C V B</span>学校/医院/警察/消防/公园　<span class="kbd">0</span>推土机
+      <span class="kbd">中键 / 空格+左键</span>任意模式下平移　<span class="kbd">方向键</span>移动视角　<span class="kbd">, .</span>旋转　<span class="kbd">Home</span>回到开局视角
     </p>
-    <p class="hint">💡 水电沿<b>路网</b>传播：设施必须邻路，容量有限——末端建筑会先断供。</p>
+    <div class="keyTable" id="helpKeys"></div>
+    <p class="hint">
+      <span class="kbd">H</span>交通视图　<span class="kbd">O</span>循环覆盖视图　<span class="kbd">P</span>建筑图鉴　<span class="kbd">F2</span>暂停/继续　<span class="kbd">F3</span>调试信息<br>
+      <span class="kbd">Esc</span>依次关闭：弹窗 → 面板 → 当前工具
+    </p>
+    <p class="hint">💡 水电沿<b>路网</b>传播：设施必须邻路，容量有限，末端建筑会先断供。</p>
     <div class="closeRow"><button id="btnHelpClose">知道了</button></div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modalWrap" id="modalSettings" style="display:none">
+  <div class="modal card">
+    <h2>⚙️ 设置</h2>
+    <div class="setRow"><span>界面缩放</span><span class="opts" id="optScale">
+      <button data-v="0.9">90%</button><button data-v="1">100%</button><button data-v="1.15">115%</button><button data-v="1.3">130%</button></span></div>
+    <div class="setRow"><span>音量</span><span class="opts" id="optVol">
+      <button data-v="0">静音</button><button data-v="0.25">低</button><button data-v="0.5">中</button><button data-v="0.8">高</button></span></div>
+    <div class="setRow"><span>一天时长（昼夜循环）</span><span class="opts" id="optDay">
+      <button data-v="24">24 秒</button><button data-v="40">40 秒</button><button data-v="60">60 秒</button><button data-v="90">90 秒</button></span></div>
+    <div class="setRow"><span>建筑阴影</span><span class="opts" id="optShadow">
+      <button data-v="0">关</button><button data-v="1024">低</button><button data-v="2048">高</button></span></div>
+    <div class="setRow"><span>调试信息（F3）</span><span class="opts" id="optDebug">
+      <button data-v="0">关</button><button data-v="1">开</button></span></div>
+    <div class="setRow"><span>存档</span><span class="opts">
+      <button id="btnSaveNow">💾 立即保存</button><button id="btnLoadSave">📂 读取</button><button id="btnDelSave">🗑️ 删除</button></span></div>
+    <p class="hint" id="saveInfo" style="margin-top:4px">还没有存档</p>
+    <p class="hint" style="margin-top:6px">每月月结和关闭页面时自动保存。设置与存档都保存在本机浏览器中。</p>
+    <div class="closeRow"><button id="btnSettingsClose">完成</button></div>
   </div>
 </div>
 
 <!-- 建筑图鉴 -->
 <div class="modalWrap" id="modalCatalog" style="display:none">
   <div class="modal card" id="catalogModal">
-    <h1 style="font-size:20px">📖 建筑图鉴</h1>
-    <p class="sub" style="margin-bottom:10px">全部可建造设施 · 点击卡片选中建造</p>
+    <h2>📖 建筑图鉴</h2>
+    <p class="sub" style="margin-bottom:10px;letter-spacing:2px">全部可建造设施 · 点击卡片选中建造</p>
     <div id="catalogGrid"></div>
     <div class="closeRow"><button id="btnCatalogClose">关闭 (P)</button></div>
   </div>
 </div>
 
 <script src="js/lib/babylon.js?v=2"></script>
-<script src="js/lib/babylonjs.loaders.min.js?v=57"></script>
-<script>
-  if (typeof BABYLON === 'undefined' || !BABYLON.GLTFLoader) {
-    document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.0/loaders/babylonjs.loaders.min.js"><\/script>');
-  }
-</script>
 <script>
   /* Babylon 本地加载兜底：CDN 回退 */
   if (typeof BABYLON === 'undefined') {
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=57"></script>
-<script src="js/audio.js?v=57"></script>
-<script src="js/city.js?v=57"></script>
-<script src="js/traffic.js?v=57"></script>
-<script src="js/models.js?v=57"></script>
-<script src="js/world.js?v=57"></script>
-<script src="js/fx.js?v=57"></script>
-<script src="js/ui.js?v=57"></script>
-<script src="js/main.js?v=57"></script>
+<script src="js/system.js?v=68"></script>
+<script src="js/audio.js?v=68"></script>
+<script src="js/city.js?v=68"></script>
+<script src="js/traffic.js?v=68"></script>
+<script src="js/buildings.js?v=68"></script>
+<script src="js/world.js?v=68"></script>
+<script src="js/fx.js?v=68"></script>
+<script src="js/ui.js?v=68"></script>
+<script src="js/main.js?v=68"></script>
 </body>
 </html>

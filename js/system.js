@@ -19,10 +19,12 @@ const Z_NONE = 0, Z_RES = 1, Z_COM = 2, Z_IND = 3;
 const ZONE_NAME = ['—', '住宅', '商业', '工业'];
 
 /* ---------- 速度档位（0=暂停） ---------- */
-const SPEED_STEPS = [0, 1, 2, 3];
 /* 1x 下一"月"的秒数，同时是一昼夜视觉循环时长 */
+/* 1x 下一"月"的现实秒数（月结算、人口增长、收支、季节的节奏）。昼夜与月份分开：
+   昼夜循环时长另由 DAY_SECONDS 默认值 + ⚙️ 设置（UI.settings.dayLen）决定 */
 const MONTH_SECONDS = 24;
-const DAYS_PER_MONTH = 30;
+/* 1x 下一个昼夜循环的现实秒数（默认值，视觉用） */
+const DAY_SECONDS = 60;
 
 /* ---------- 工具定义（可建造项） ---------- */
 /* shape: 'road' 拖画 | 'zone' 涂色 | 'building' 单点 | 'bulldoze' 推平 */
@@ -32,6 +34,15 @@ function footprint(w, h, ax, ay) {
   for (let dy = -ay; dy < h - ay; dy++)
     for (let dx = -ax; dx < w - ax; dx++) out.push([dx, dy]);
   return out;
+}
+/* 占地包围盒：foot = [[dx,dy],…] → { minX,maxX,minY,maxY, w,h, cx,cy }（cx/cy 为几何中心偏移，可为 .5） */
+function footBounds(foot) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [fx, fy] of foot) {
+    if (fx < minX) minX = fx; if (fx > maxX) maxX = fx;
+    if (fy < minY) minY = fy; if (fy > maxY) maxY = fy;
+  }
+  return { minX, maxX, minY, maxY, w: maxX - minX + 1, h: maxY - minY + 1, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
 }
 const FOOT_HALL = footprint(3, 3, 1, 2);
 const TOOLS = {
@@ -45,16 +56,16 @@ const TOOLS = {
   power_coal:{ id: 'power_coal',name: '火电厂', shape: 'building', cost: 1200, upkeep: 45, power: 2400, pollution: 7, desc: '供应 2400 电力，重污染，别建在上风口住宅旁', key: 'a' },
   power_wind:{ id: 'power_wind',name: '风电塔', shape: 'building', cost: 700,  upkeep: 15, power: 600,  desc: '清洁能源，供电 600，无污染', key: 's' },
   water_plant:{id: 'water_plant',name: '水厂',  shape: 'building', cost: 900,  upkeep: 28, water: 2400, desc: '供应 2400 供水', key: 'd' },
-  school:    { id: 'school',    name: '学校',   shape: 'building', cost: 700,  upkeep: 32, radius: 11, service: 'edu',    sname: '教育', footprint: footprint(3, 3, 1, 2), desc: '3×3 校园。覆盖半径内住宅获得教育加成', key: 'z' },
-  hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', sname: '医疗', footprint: footprint(4, 4, 1, 3), desc: '4×4 社区医院。覆盖半径内住宅获得医疗加成，抵御疫情', key: 'x' },
-  police:    { id: 'police',    name: '警察局', shape: 'building', cost: 550,  upkeep: 26, radius: 13, service: 'safety', sname: '治安', footprint: footprint(2, 2, 1, 1), desc: '2×2 警局。降低犯罪，提升安全', key: 'c' },
-  fire:      { id: 'fire',      name: '消防局', shape: 'building', cost: 600,  upkeep: 26, radius: 13, service: 'firecover', sname: '消防', footprint: footprint(2, 2, 1, 1), desc: '2×2 消防局。扑灭火灾、阻止蔓延。没它火会烧连营', key: 'v' },
-  park:      { id: 'park',      name: '公园',   shape: 'building', cost: 600,  upkeep: 14, radius: 9,  service: 'leisure', sname: '休闲', footprint: footprint(6, 6, 2, 5), desc: '6×6 圆形街心公园：花坛、树林与环步道，提升周边休闲度与地价', key: 'b' },
-  plaza:     { id: 'plaza',     name: '中央广场', shape: 'building', cost: 900,  upkeep: 14, radius: 12, service: 'leisure', sname: '休闲', levelReq: 3, footprint: footprint(3, 3, 1, 2), desc: '3×3 喷泉广场，强力休闲+地价光环（Lv3 解锁）', key: 'g' },
+  school:    { id: 'school',    name: '学校',   shape: 'building', cost: 700,  upkeep: 32, radius: 11, service: 'edu',    footprint: footprint(3, 3, 1, 2), desc: '3×3 校园。覆盖半径内住宅获得教育加成；外观随城市时代升级（茅草校舍 → 红砖学堂 → 现代校园 → 未来学院）', key: 'z' },
+  hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', footprint: footprint(4, 4, 1, 3), desc: '4×4 医院。覆盖半径内住宅获得医疗加成，抵御疫情；外观随城市时代升级（卫生所 → 社区医院 → 现代医院 → 医疗中心）', key: 'x' },
+  police:    { id: 'police',    name: '警察局', shape: 'building', cost: 550,  upkeep: 26, radius: 13, service: 'safety', footprint: footprint(2, 2, 1, 1), desc: '2×2 警局。降低犯罪，提升安全；外观随城市时代升级（岗哨 → 警察所 → 警察局 → 安全中心）', key: 'c' },
+  fire:      { id: 'fire',      name: '消防局', shape: 'building', cost: 600,  upkeep: 26, radius: 13, service: 'firecover', footprint: footprint(2, 2, 1, 1), desc: '2×2 消防局。扑灭火灾、阻止蔓延，没它火会烧连营；外观随城市时代升级（救火会 → 消防局 → 消防站 → 应急中心）', key: 'v' },
+  park:      { id: 'park',      name: '公园',   shape: 'building', cost: 1500, upkeep: 28, radius: 9,  service: 'leisure', footprint: footprint(6, 6, 2, 5), desc: '6×6 公园，提升周边休闲度与地价；外观随城市时代升级（村头林地 → 街心公园 → 城市公园 → 生态穹顶公园）', key: 'b' },
+  plaza:     { id: 'plaza',     name: '中央广场', shape: 'building', cost: 900,  upkeep: 14, radius: 12, service: 'leisure', levelReq: 3, footprint: footprint(3, 3, 1, 2), desc: '3×3 广场，强力休闲 + 地价光环（Lv3 解锁）；外观随城市时代升级（喷泉广场 → 市民广场 → 全息广场）', key: 'g' },
   solar:     { id: 'solar',     name: '太阳能', shape: 'building', cost: 1600, upkeep: 22, power: 1800, levelReq: 4, desc: '清洁发电 1800，无污染不会故障（Lv4 解锁）', key: 'n' },
-  landmark:  { id: 'landmark',  name: '观光塔', shape: 'building', cost: 2600, upkeep: 45, radius: 18, service: 'leisure', sname: '休闲', levelReq: 5, footprint: footprint(2, 2, 1, 1), desc: '2×2 城市地标：超大休闲覆盖，全体市民骄傲（Lv5 解锁）', key: 'm' },
-  airport:   { id: 'airport',   name: '国际机场', shape: 'building', cost: 8000, upkeep: 150, jobs: 80, power: 150, water: 100, footprint: [[0, 0], [1, 0], [2, 0], [3, 0]], levelReq: 6, desc: '占 4 格的航空枢纽：80 航空岗位 + 每月旅游收入 ¥260，航班起降（Lv6 解锁）。锚点在左，跑道向右延伸', key: 'j' },
-  spaceport: { id: 'spaceport', name: '穿梭站', shape: 'building', cost: 15000, upkeep: 260, jobs: 45, power: 220, water: 130, levelReq: 7, desc: '宇宙穿梭站：45 岗位 + 每月星际旅游收入 ¥520，定期火箭发射（Lv7 解锁）', key: 'k' },
+  landmark:  { id: 'landmark',  name: '观光塔', shape: 'building', cost: 2600, upkeep: 45, radius: 18, service: 'leisure', levelReq: 5, footprint: footprint(2, 2, 1, 1), desc: '2×2 城市地标：超大休闲覆盖，全体市民骄傲（Lv5 解锁）', key: 'm' },
+  airport:   { id: 'airport',   name: '国际机场', shape: 'building', cost: 8000, upkeep: 150, jobs: 80, power: 150, water: 100, footprint: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]], levelReq: 6, desc: '4×2 航空枢纽：80 航空岗位 + 每月旅游收入 ¥260，航班起降（Lv6 解锁）。锚点在左，向右 4 格；航站楼在锚点一排，跑道在背离道路的一排', key: 'j' },
+  spaceport: { id: 'spaceport', name: '穿梭站', shape: 'building', cost: 15000, upkeep: 260, jobs: 45, power: 220, water: 130, levelReq: 7, footprint: footprint(3, 3, 1, 2), desc: '3×3 宇宙穿梭站：45 岗位 + 每月星际旅游收入 ¥520，定期火箭发射（Lv7 解锁）', key: 'k' },
 };
 const TOOL_GROUPS = [
   { name: '视图', ids: ['inspect'] },
@@ -64,6 +75,17 @@ const TOOL_GROUPS = [
   { name: '民生', ids: ['school', 'hospital', 'police', 'fire', 'park', 'plaza', 'landmark'] },
   { name: '远航', ids: ['airport', 'spaceport'] },
 ];
+/* 工具与分类图标（工具栏/图鉴/帮助统一取用） */
+const TOOL_ICONS = {
+  inspect: '👁️', road: '🛣️', bridge: '🌉', bulldoze: '💥',
+  zoneR: '🏘️', zoneC: '🏬', zoneI: '🏭',
+  power_coal: '⚡', power_wind: '🌀', water_plant: '💧', solar: '🔆',
+  school: '🏫', hospital: '🏥', police: '🚓', fire: '🚒', park: '🌳',
+  plaza: '⛲', landmark: '🗼', airport: '✈️', spaceport: '🚀',
+};
+for (const k in TOOL_ICONS) if (TOOLS[k]) TOOLS[k].icon = TOOL_ICONS[k];
+const GROUP_ICONS = { '视图': '👁️', '交通': '🛣️', '分区': '🏘️', '公用': '⚡', '民生': '🏫', '远航': '✈️' };
+for (const g of TOOL_GROUPS) g.icon = GROUP_ICONS[g.name] || '▪';
 
 /* ---------- 城市进化等级 ---------- */
 const CITY_LEVELS = [
@@ -75,6 +97,15 @@ const CITY_LEVELS = [
   { lv: 6, pop: 6000, name: '航空时代',   unlock: '国际机场 · 航班起降' },
   { lv: 7, pop: 12000, name: '星际时代',  unlock: '宇宙穿梭站 · 火箭发射' },
 ];
+/* 公共建筑时代：随城市等级换外观，已建成的建筑一起换装（只改外观，不改玩法与存档） */
+const ERAS = [
+  { name: '草创', icon: '🛖', from: 1 },   // Lv1-2 荒野营地 / 成长村庄：茅草、原木
+  { name: '小镇', icon: '🏘️', from: 3 },   // Lv3 繁华小镇：红砖、瓦顶
+  { name: '现代', icon: '🏙️', from: 4 },   // Lv4-5 现代都市 / 国际大都会：玻璃、钢结构
+  { name: '未来', icon: '🛸', from: 6 },   // Lv6-7 航空 / 星际时代：白色流线、悬浮光环、霓虹
+];
+function cityEra(level) { return level >= 6 ? 3 : level >= 4 ? 2 : level >= 3 ? 1 : 0; }
+
 const DEMOTE_RATIO = 0.85;   // 人口跌破升级线的 85% 才降级
 const LEVEL_ICONS = ['🏕️', '🏡', '🏙️', '🌆', '🌃', '🛫', '🚀'];
 
@@ -103,7 +134,7 @@ const ZONE_BUILDINGS = {
 
 /* ---------- 经济 ---------- */
 const ECON = {
-  taxDefault: 9, taxMin: 0, taxMax: 20,        // 税率 %，9% 为心理平衡点
+  taxDefault: 9,                            // 税率 %（滑杆 0~20 见 index.html），9% 为心理平衡点
   incomeResPerPop: 0.15,                    // 月收入 = 人口 × 税率 × 系数
   incomeComPerJob: 0.20,
   incomeIndPerJob: 0.16,
@@ -111,9 +142,9 @@ const ECON = {
   workforceRate: 0.55,                      // 人口中劳动人口比例
   happyTaxNeutral: 9,                       // 税率幸福度锚点
   growthBase: 3, growthPerPop: 0.004, growthMax: 9, // 每月新楼/升级上限
+  upgradePerMonth: 3,                       // 有空地时每类每月升级 = round(需求 × 3)，至少 1 座（需求 > 0）
   abandonMonths: 3,                         // 持续苦闷几个月后废弃
   ruinAfterAbandon: 3,                      // 废弃后几个月变废墟
-  bankruptGrace: 3,                         // 连续赤字几个月后服务停摆
 };
 
 /* ---------- 覆盖服务权重（幸福度满贡献） ---------- */
@@ -206,11 +237,31 @@ const ROCKET = {
 };
 
 /* ---------- 调色板（world.js 渲染用） ---------- */
+/* 调色板：只有小地图取色走这里；其余颜色都直接写在各自的材质 / 建筑原型里 */
 const PALETTE = {
-  grassTop: '#7ec850', grassSide: '#4e9440',
-  water: '#3f9fdf', waterDeep: '#2f6fb0',
-  road: '#565a60', roadLine: '#f4f4e8',
-  zoneTint: { 1: 'rgba(89,217,92,.34)', 2: 'rgba(74,168,255,.34)', 3: 'rgba(232,200,64,.38)' },
   minimap: { grass: '#79b354', water: '#3f7fbf', tree: '#3d7a33', road: '#8b8f95',
              R: '#3faf49', C: '#3f8fd9', I: '#c9a52f', bld: '#d8d3c8', ruin: '#555', burning: '#ff7030' },
 };
+
+/* ---------- 颜色工具 ---------- */
+const _colorCache = {};
+function _COLORS(hex) {
+  let c = _colorCache[hex];
+  if (!c) {
+    const n = parseInt(hex.slice(1), 16);
+    c = _colorCache[hex] = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+  return c;
+}
+function _hexRgb(hex) { const c = _COLORS(hex); return [c[0] * 255, c[1] * 255, c[2] * 255]; }
+function _rgbHex(r, g, b) {
+  const h = v => ('0' + Math.round(clamp(v, 0, 255)).toString(16)).slice(-2);
+  return '#' + h(r) + h(g) + h(b);
+}
+function _mixHex(h1, h2, f) {
+  const a = _hexRgb(h1), b = _hexRgb(h2);
+  return _rgbHex(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+}
+function _dim(hex, k) { const c = _hexRgb(hex); return _rgbHex(c[0] * k, c[1] * k, c[2] * k); }
+function _mix(h1, h2, f) { return _mixHex(h1, h2, f); }
+function _hex4(hex) { return hex + 'ff'; }

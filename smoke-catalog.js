@@ -80,7 +80,7 @@ vm.createContext(sandbox);
 sandbox.AudioSys = { play() {} };
 sandbox.Main = { city: { level: 7 }, tool: 'inspect', selectTool() {} };
 sandbox.UI = { toast() {} };
-for (const f of ['js/system.js', 'js/city.js', 'js/models.js', 'js/world.js', 'js/ui.js']) {
+for (const f of ['js/system.js', 'js/city.js', 'js/buildings.js', 'js/world.js', 'js/ui.js']) {
   vm.runInContext(fs.readFileSync(base + f, 'utf8'), sandbox, { filename: f });
 }
 const C = expr => vm.runInContext(expr, sandbox, { filename: 'smoke-catalog' });

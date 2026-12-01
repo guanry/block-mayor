@@ -25,14 +25,20 @@ const AudioSys = {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = this.muted ? 0 : this.vol;
       this.master.connect(this.ctx.destination);
     } catch (e) { this.ctx = null; }
   },
 
+  vol: 0.5,
+  /* 音量 0~1；0 等同静音 */
+  setVolume(v) {
+    this.vol = Math.max(0, Math.min(1, v));
+    this.setMuted(this.vol <= 0);
+  },
   setMuted(m) {
     this.muted = m;
-    if (this.master) this.master.gain.value = m ? 0 : 0.5;
+    if (this.master) this.master.gain.value = m ? 0 : this.vol;
     if (this._rainGain) this._rainGain.gain.value = m ? 0 : 0.09;
   },
 
@@ -211,13 +217,6 @@ const AudioSys = {
     this._chordIdx = 0;
     this._musicTimer = setInterval(() => this._musicTick(), 400);
     this._musicTick();
-  },
-
-  stopMusic() {
-    this.musicOn = false;
-    if (this._musicTimer) { clearInterval(this._musicTimer); this._musicTimer = null; }
-    if (this.musicBus) this.musicBus.gain.value = 0;
-    this._stopAmbience();
   },
 
   _musicTick() {

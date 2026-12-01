@@ -11,7 +11,7 @@ const vm = require('vm');
 
 const ROOT = __dirname;
 const ctx = vm.createContext({ console, Math, Date, performance: { now: () => Date.now() } });
-for (const f of ['js/system.js', 'js/city.js', 'js/traffic.js', 'js/models.js']) {
+for (const f of ['js/system.js', 'js/city.js', 'js/traffic.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 }
 vm.runInContext(`
@@ -573,28 +573,8 @@ section('N. 四季与天气');
   ok(C('SEASONS.length === 4 && SEASONS.every(s => s.name && s.icon !== undefined)'), '四季配置完整');
 }
 
-section('O. GLB 模型库');
+section('O. 市民');
 {
-  /* 清单完整性：分区建筑全覆盖 */
-  const BM = C('MODEL_MANIFEST.buildings');
-  const need = ['R1', 'R2', 'R3', 'R4', 'C1', 'C2', 'C3', 'C4', 'I1', 'I2', 'I3', 'I4',
-                'PWR_COAL', 'PWR_WIND', 'WATER', 'SOLAR', 'SCHOOL', 'HOSPITAL', 'POLICE', 'FIRE'];
-  ok(need.every(k => BM[k]), '分区/公用建筑清单全覆盖');
-  /* GLB 文件存在性（fs 检查） */
-  const fs2 = require('fs');
-  const allUrls = [];
-  const BM2 = C('MODEL_MANIFEST');
-  for (const k in BM2.buildings) allUrls.push(BM2.buildings[k].url);
-  for (const k in BM2.trees) allUrls.push(BM2.trees[k].url);
-  for (const k in BM2.cars) allUrls.push(BM2.cars[k].url);
-  allUrls.push(BM2.plane.url);
-  for (const k in BM2.rocket) allUrls.push(BM2.rocket[k].url);
-  for (const m of BM2.citizens) allUrls.push(m.url);
-  const missing = allUrls.filter(u => !fs2.existsSync(path.join(ROOT, u)));
-  eq(missing.length, 0, `全部 ${allUrls.length} 个 GLB 文件存在` + (missing.length ? ' 缺失:' + missing.join(',') : ''));
-  /* 兜底逻辑：未加载的键 build 返回 null（程序化接管） */
-  eq(C('Models.build("R1")'), null, '模型未加载时 build 返回 null（程序化兜底）');
-  eq(C('Models.has("R1")'), false, 'has 未加载返回 false');
   /* 市民行走逻辑（vm 内构造独立场景） */
   const walked = C(`(function(){
     const c2 = new City(42);
@@ -621,6 +601,96 @@ section('K. 信息与月度快照');
   ok(typeof info === 'string' && info.length > 5, 'tileInfo 返回文本');
   const st = city.snapshot();
   ok(st.pop >= 0 && st.employment >= 0 && st.employment <= 1, '统计快照字段合法');
+}
+
+section('P. 重构回归：占地包围盒 / 道路判断 / 拖画延迟重算 / 车流占用复位 / 存档往返');
+{
+  /* footBounds：3×2 占地，锚点在 (1,1) → 宽 3 高 2，中心偏移 (0, -0.5) */
+  const fb = C('footBounds(footprint(3, 2, 1, 1))');
+  ok(fb.w === 3 && fb.h === 2 && fb.cx === 0 && fb.cy === -0.5, `footBounds 3×2（w=${fb.w} h=${fb.h} cx=${fb.cx} cy=${fb.cy}）`);
+  /* isRoad */
+  flat();
+  road(10, 10, 12, 10);
+  ok(city.isRoad(11, 10) === true && city.isRoad(11, 11) === false && city.isRoad(-1, 0) === false, 'isRoad：路 / 非路 / 越界');
+  /* 拖画延迟重算：_deferNet 期间 place 不重算路网，fullSim 之后才生效 */
+  flat();
+  city.money = 1000000;
+  road(10, 10, 20, 10);
+  addBld(10, 9, 'power_coal'); addBld(11, 9, 'water_plant');
+  city.recomputeNetworks();
+  city._deferNet = true;
+  city.place('road', 21, 10, true);
+  city._deferNet = false;
+  ok(city.tile(21, 10).rpower === false, '拖画延迟：新路块在 fullSim 之前还没并入电网');
+  city.fullSim();
+  ok(city.tile(21, 10).rpower === true && city.tile(21, 10).rwater === true, '拖画延迟：fullSim 之后并入电网和水网');
+  /* 车流占用复位：清空车辆后再更新一帧，所有路块的占用与拥堵都应归零（只清"上一帧有车"的路块） */
+  flat();
+  road(10, 10, 40, 10);
+  const CarC = C('Car');
+  TM.clear(); TM.spawnTimer = 1000000;
+  for (let i = 0; i < 8; i++) TM.cars.push(new CarC([{ x: 10, y: 10 }, { x: 11, y: 10 }, { x: 12, y: 10 }, { x: 13, y: 10 }], 0));
+  for (let f = 0; f < 6; f++) TM.update(0.05);
+  ok(city.tiles.some(t => t.carCount > 0), '车流占用：有车时路块 carCount > 0');
+  ok(city.tiles.some(t => t.congestion > 0), '车流占用：同一路块多车时拥堵 > 0');
+  TM.clear(); TM.update(0.05);
+  ok(city.tiles.every(t => !t.carCount && !t.congestion), '车流占用：车辆清空后所有路块 carCount / congestion 归零');
+  /* 存档往返：toSave → JSON → fromSave 后，地块 / 建筑 / 资金 / 日期一致 */
+  flat();
+  city.money = 1000000;
+  road(10, 10, 20, 10);
+  addBld(10, 9, 'power_coal'); addBld(11, 9, 'water_plant');
+  city.place('school', 14, 12, true);
+  for (let x = 12; x <= 16; x++) city.place('zoneR', x, 11, true);
+  city.month = 5; city.year = 2029;
+  city.fullSim();
+  const CityC = C('City');
+  const saved = JSON.parse(JSON.stringify(city.toSave()));
+  const c2 = CityC.fromSave(saved);
+  const sig = c => [c.money, c.year, c.month, c.level, c.tiles.filter(t => t.bld).length, c.tiles.filter(t => t.road).length, c.tiles.filter(t => t.hold).length, c.tiles.filter(t => t.zone).length, c.tiles.filter(t => t.rpower).length, c.stats.pop].join('/');
+  eq(sig(c2), sig(city), '存档往返：资金/日期/等级/建筑/道路/占格/分区/供电路块/人口一致');
+  ok(c2.tile(14, 12).bld && c2.tile(14, 12).bld.type === 'school' && c2.tile(14, 12).bld.foot.length === 9, '存档往返：多格学校的占地列表保留');
+  let threw = false; try { CityC.fromSave({ v: 99 }); } catch (e) { threw = true; }
+  ok(threw, '存档版本不匹配时拒绝读取');
+}
+
+section('R. 工业升级不被自身污染卡死');
+{
+  flat();
+  city.money = 1000000; city.level = 4;
+  road(10, 10, 30, 10);
+  addBld(10, 9, 'power_coal'); addBld(11, 9, 'water_plant');
+  const ws = [];
+  for (let x = 14; x <= 21; x++) { const b = addBld(x, 11, 'factory', 1, 3); b.powered = true; b.watered = true; ws.push(b); city.tile(x, 11).zone = 3; }
+  city.place('police', 17, 13, true);
+  city.fullSim();
+  const t0 = city.tile(17, 11);
+  ok(city.landValue[t0.i] < 40, `作坊脚下实际地价被污染压低（${city.landValue[t0.i].toFixed(1)} < 40）`);
+  ok(city.upgradeLand(t0) >= 40, `升级判断不计污染后够得着 L2 门槛（${city.upgradeLand(t0).toFixed(1)} ≥ 40）`);
+  city.demand.R = 0; city.demand.C = 0; city.demand.I = 0.6;
+  city.growZones();
+  ok(ws.some(b => b.level === 2), '工业需求为正、无空地时作坊升级为工厂');
+  ok(city.tileInfo(17, 11).includes('下一级'), '悬停信息显示下一级升级条件');
+  /* 放宽：有空地时也会升级（需求 > 0），每月数量 = round(需求 × 3)，至少 1 座 */
+  for (const b of ws) b.level = 1;
+  for (let x = 22; x <= 28; x++) city.tile(x, 11).zone = 3;            // 7 块空工业地
+  city.fullSim();
+  city.demand.R = 0; city.demand.C = 0; city.demand.I = 0.6;
+  city.growZones();
+  const up = ws.filter(b => b.level === 2).length;
+  ok(up >= 2 && city.tiles.some(t => t.zone === 3 && !t.bld), `有空地时也升级（升级 ${up} 座，仍有空地）`);
+  for (const b of ws) b.level = 1;
+  city.demand.R = 0; city.demand.C = 0; city.demand.I = -0.2;
+  city.growZones();
+  ok(ws.every(b => b.level === 1), '需求为负时不升级');
+}
+
+section('Q. 公共建筑时代');
+{
+  const eras = [1, 2, 3, 4, 5, 6, 7].map(lv => C(`cityEra(${lv})`)).join('');
+  eq(eras, '0012233', '城市等级 → 时代：Lv1-2 草创 / Lv3 小镇 / Lv4-5 现代 / Lv6-7 未来');
+  eq(C('ERAS.length'), 4, '4 个时代');
+  ok(C('ERAS.every((e, i) => cityEra(e.from) === i)'), '每个时代的起始等级落在该时代');
 }
 
 /* ============================================================ */

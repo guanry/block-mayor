@@ -111,13 +111,16 @@ class Airplane {
   constructor(mode, airport) {
     this.mode = mode;                       // takeoff / landing
     this.ax = airport.x; this.ay = airport.y;
+    /* 4×2 机场：跑道在非锚点那一排（向南展开 +1 / 向北展开 -1），y 取跑道中心线 */
+    const foot = (airport.bld && airport.bld.foot) || [];
+    const runRow = foot.some(f => f[1] < 0) ? airport.y - 1 : foot.some(f => f[1] > 0) ? airport.y + 1 : airport.y;
     this.color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
     if (mode === 'takeoff') {
-      this.x = airport.x + 1.1; this.y = airport.y;
+      this.x = airport.x + 1.1; this.y = runRow + 0.5;
       this.alt = 0.28; this.vspeed = 0;
       this.dirX = 1;                        // 向东起飞
     } else {
-      this.x = MAP_W + 5; this.y = airport.y;
+      this.x = MAP_W + 5; this.y = runRow + 0.5;
       this.alt = AVIATION.cruiseY;
       this.dirX = -1;                       // 从东面进场
     }
@@ -296,6 +299,7 @@ class TrafficManager {
     this.cars = [];
     this.spawnTimer = 0;
     this.pf = new PathFinder(city);
+    this._busy = [];          // 上一帧有车的路块下标（占用/拥堵只清这些，不再每帧扫全图）
   }
 
   targetCount() {
@@ -356,15 +360,16 @@ class TrafficManager {
   }
 
   update(dt) {
-    const c = this.city;
+    const c = this.city, tiles = c.tiles;
     /* 出车节奏 */
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnTimer = 0.45;
       if (this.cars.length < this.targetCount()) this.trySpawn();
     }
-    /* 重置占用 */
-    for (const t of c.tiles) if (t.road) t.carCount = 0;
+    /* 重置占用：只清上一帧有车的路块（其余路块的 carCount/congestion 本来就是 0），不再每帧扫 4096 格 */
+    const prev = this._busy;
+    for (let k = 0; k < prev.length; k++) tiles[prev[k]].carCount = 0;
     /* 行驶 */
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const car = this.cars[i];
@@ -372,17 +377,20 @@ class TrafficManager {
       if (car.done || car.tileIdx < 0) { this.cars.splice(i, 1); continue; }
     }
     /* 占用与拥堵统计 */
+    const busy = [];
     let pain = 0;
     for (const car of this.cars) {
       if (car.tileIdx >= 0) {
-        const t = c.tiles[car.tileIdx];
+        const t = tiles[car.tileIdx];
+        if (!t.carCount) busy.push(car.tileIdx);
         t.carCount = (t.carCount || 0) + 1;
-        t.congestion = clamp((t.carCount || 0) / TRAFFIC.tileCapacity, 0, 1.5);
+        t.congestion = clamp(t.carCount / TRAFFIC.tileCapacity, 0, 1.5);
       }
       pain += 1 - car.speedFactor;
     }
-    /* 没车的路块清零拥堵（保留其他路块本帧数据给渲染） */
-    for (const t of c.tiles) if (t.road && !t.carCount) t.congestion = 0;
+    /* 上一帧有车、这一帧没车的路块：拥堵清零 */
+    for (let k = 0; k < prev.length; k++) { const t = tiles[prev[k]]; if (!t.carCount) t.congestion = 0; }
+    this._busy = busy;
     c.congestion = this.cars.length ? clamp(pain / this.cars.length, 0, 1) : 0;
   }
 

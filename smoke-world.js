@@ -56,7 +56,7 @@ const sandbox = {
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-for (const f of ['js/system.js', 'js/city.js', 'js/models.js', 'js/world.js']) {
+for (const f of ['js/system.js', 'js/city.js', 'js/buildings.js', 'js/world.js']) {
   vm.runInContext(fs.readFileSync(base + f, 'utf8'), sandbox, { filename: f });
 }
 const C = expr => vm.runInContext(expr, sandbox, { filename: 'smoke' });
@@ -111,7 +111,7 @@ const result = C(`(() => {
   World.setFlash(4, 4); World.updateFlash(0.1);
   World.syncCars([]); World.syncPlanes([]); World.syncCitizens([], 1);
   World.updateDayNight(0.25); World.applySeason(1); World.applyWeather('rain'); World.updatePrecip(0.1);
-  World.setHeatView(true); World.applyLevelVisuals(4); World.camOrbit(2, 2); World.camPanDrag(2, 2); World.camZoom(-10);
+  World.setOverlay('traffic'); World.applyLevelVisuals(4); World.camOrbit(2, 2); World.camPanDrag(2, 2); World.camZoom(-10);
   World.resetCamera();
   if (Math.abs(World.camera.alpha - 1.25) > 0.001 || Math.abs(World.camera.beta - 0.72) > 0.001) throw new Error('resetCamera 未恢复开局视角');
   const signKeys = ['hospName','hospER','hospPharm','hospSide','hallName','schoolName'];
