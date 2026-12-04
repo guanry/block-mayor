@@ -1,4 +1,6 @@
-/* World.js 冒烟测试：用最小 BABYLON/DOM 桩跑通 init + syncCity，捕获 ReferenceError */
+/* World.js 冒烟测试：用最小 BABYLON/DOM 桩跑通 init + syncCity，捕获 ReferenceError。
+   这里不加载 js/voxel/（桩里没有网格 API），体素建筑 / 路灯 / 招牌走"体素不可用"兜底：
+   公共建筑画占地大小的灰色方块，确认兜底路径不崩、不隐形。体素渲染另见 BUILD 3.14 记录的集成测试。 */
 'use strict';
 const fs = require('fs');
 const vm = require('vm');
@@ -97,16 +99,16 @@ const result = C(`(() => {
   /* 重新放医院保证招牌渲染 */
   const hs = city.tiles.find(t => !t.road && !t.bld && !t.hold && t.terrain === 0 && city.canPlace('hospital', t.x, t.y).ok);
   city.place('hospital', hs.x, hs.y, true);
-  /* 全渲染入口（同时统计路旁路灯灯头） */
-  let lampHeads = 0;
+  /* 全渲染入口（同时统计体素不可用时公共建筑的兜底方块） */
+  let fallback = 0;
   const origPush = World._pushBox;
   World._pushBox = function(mats, cols, x, y, z, w, h, d, ry, col) {
-    if (col === '#ffe9a0' && w === 0.15 && h === 0.1 && d === 0.15) lampHeads++;
+    if (col === '#b8b4ac' && h === 0.6) fallback++;
     return origPush.apply(this, arguments);
   };
   World.syncCity();
   World._pushBox = origPush;
-  if (lampHeads < 4) throw new Error('路旁路灯数量不足: ' + lampHeads);
+  if (fallback < tools.length) throw new Error('体素不可用时公共建筑兜底方块不足: ' + fallback);
   World.syncOverlay([[1, 1]], [[2, 2]], [[3, 3]]);
   World.setFlash(4, 4); World.updateFlash(0.1);
   World.syncCars([]); World.syncPlanes([]); World.syncCitizens([], 1);
@@ -114,10 +116,13 @@ const result = C(`(() => {
   World.setOverlay('traffic'); World.applyLevelVisuals(4); World.camOrbit(2, 2); World.camPanDrag(2, 2); World.camZoom(-10);
   World.resetCamera();
   if (Math.abs(World.camera.alpha - 1.25) > 0.001 || Math.abs(World.camera.beta - 0.72) > 0.001) throw new Error('resetCamera 未恢复开局视角');
-  const signKeys = ['hospName','hospER','hospPharm','hospSide','hallName','schoolName'];
-  const signs = signKeys.map(k => World.meshes[k].thinInstanceCount);
-  if (signs.some(n => n < 1)) throw new Error('招牌实例缺失: ' + signKeys.join('/') + ' = ' + signs.join('/'));
+  /* 着火 / 废弃 / 废墟 / 覆盖视图在兜底路径下也不崩 */
+  const zt = city.tiles.find(t => !t.road && !t.bld && !t.hold && t.terrain === 0);
+  zt.zone = 1; zt.bld = city.makeBld('house', 2, 1);
+  zt.bld.onFire = true; World.syncCity();
+  zt.bld.onFire = false; zt.bld.abandoned = true; World.syncCity();
+  zt.bld.type = 'ruin'; zt.bld.level = 0; World.setOverlay('power'); World.setOverlay(null);
   if (World.meshes.roadShoulder) throw new Error('路肩应已移除');
-  return 'OK: 多格放置 ' + placed.join(' ') + '; 推平整体拆除通过; 招牌实例数=' + signs.join('/') + '; 路灯=' + lampHeads;
+  return 'OK: 多格放置 ' + placed.join(' ') + '; 推平整体拆除通过; 兜底方块=' + fallback + '; 着火/废弃/废墟/覆盖视图通过';
 })()`);
 console.log(result);

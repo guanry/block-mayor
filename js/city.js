@@ -966,12 +966,32 @@ class City {
       c.tiles[i].bld = b;
       if (b.onFire) c.burning.add(i);
     }
+    c._migrateFootprints();
     /* 随机数状态无法还原：用种子 + 当前月份重新播种，保证读档后仍可复现 */
     c.rng = mulberry32((d.seed ^ Math.imul(d.year * 12 + d.month, 2654435761)) >>> 0);
     c.fullSim();
     c.events = [];
     c._levelChanged = null;
     return c;
+  }
+
+  /* 旧存档占地迁移：医院 4×4 → 3×3、公园 6×6 → 4×4（新占地是旧占地的子集，多出的格子释放成空地）。
+     旧 4×2 机场不能原地变大（周围可能已有建筑），保留原样与旧外观，推平重建即为 8×6 */
+  _migrateFootprints() {
+    const OLD = { hospital: 16, park: 36 };
+    for (const t of this.tiles) {
+      const b = t.bld;
+      if (!b || !OLD[b.type] || !b.foot || b.foot.length !== OLD[b.type]) continue;
+      const nf = this._rotFoot(TOOLS[b.type].footprint, b.rot || 0);
+      const keep = new Set(nf.map(([fx, fy]) => fx + ',' + fy));
+      if (!nf.every(([fx, fy]) => b.foot.some(([ox, oy]) => ox === fx && oy === fy))) continue;
+      for (const [fx, fy] of b.foot) {
+        if (keep.has(fx + ',' + fy)) continue;
+        const ft = this.tile(t.x + fx, t.y + fy);
+        if (ft && ft.partOf === t.i) { ft.hold = false; ft.partOf = null; }
+      }
+      b.foot = nf;
+    }
   }
 
   /* ---------- 提示消息 ---------- */

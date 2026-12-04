@@ -292,6 +292,7 @@ const AudioSys = {
       case 'debt':       this.tone(300, 0.14, 'sine', 0.16); this.tone(210, 0.18, 'sine', 0.16, 0.12); break;
       case 'error':      this.tone(160, 0.1, 'square', 0.15); this.tone(160, 0.1, 'square', 0.15, 0.13); break;
       case 'click':      this.tone(980, 0.03, 'triangle', 0.1); break;
+      case 'shutter':    this.noise(0.05, 0.24, 3200); this.tone(2400, 0.02, 'square', 0.05, 0.07); this.noise(0.07, 0.14, 1400, 0.08); break;
       case 'alarm':      for (let i = 0; i < 3; i++) { this.tone(720, 0.14, 'triangle', 0.14, i * 0.22); this.tone(920, 0.14, 'triangle', 0.14, i * 0.22 + 0.11); } break;
       case 'achievement': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'sine', 0.18, i * 0.11)); break;
       case 'levelup': [523, 659, 784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.2, i * 0.09)); this.noise(0.5, 0.08, 3000, 0.5); break;

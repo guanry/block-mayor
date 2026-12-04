@@ -7,10 +7,32 @@
 
 /* 参与阴影的静态网格：既投影也接收 */
 const SHADOW_MESHES = ['cubeSolid', 'cubeWin', 'cubeBand', 'cubeBandOff', 'cubeNeon'];
+/* 体素实例颜色：主体（墙 / 屋顶）与灯光（玻璃 / 发光方块）分开，废弃时窗户熄灯、着火时窗里透出火光 */
+const VX_WHITE = [1, 1, 1];
+const VX_TREE_CLAY = [0.62, 0.7, 0.6];
+const VX_LIGHT = new Set(['emit', 'glass', 'glassLit', 'water']);
+const VX_TINT = {
+  burning: [1.0, 0.6, 0.46], burningLight: [1.35, 0.72, 0.32],
+  dead: [0.56, 0.53, 0.49], deadLight: [0.13, 0.13, 0.15],
+};
+/* 四季草地底色（地面、地图边缘截面顶层共用；冬天是雪） */
+const GRASS_SEASON = ['#86c95a', '#6aa944', '#b4a24e', '#eef3f6'];
 
-/* 市民配色（模块级常量，避免每帧新建数组） */
-const CZ_SHIRTS = ['#d95f5f', '#4f8fd9', '#e8c840', '#59b36a', '#b06ad9'];
-const CZ_SKIN = ['#f2c9a0', '#d9a77a', '#a8754f'];
+/* 客机造型（机体坐标：+x 机头、+y 上、+z 右翼；中心在机身中段）。
+   [前后 bx, 上下 by, 左右 bz, 长 L, 高 H, 宽 W, 颜色('L' = 航司涂装色)]；全长约 1.1 格、翼展 0.9 格 */
+const PLANE_PARTS = [
+  [0, 0, 0, 0.9, 0.13, 0.13, '#f4f5f7'],              // 机身
+  [0.49, -0.01, 0, 0.1, 0.09, 0.09, '#f4f5f7'],        // 机头
+  [0.47, 0.035, 0, 0.06, 0.03, 0.1, '#1f2f44'],        // 驾驶舱风挡
+  [-0.02, 0.0, 0, 0.84, 0.03, 0.136, 'L'],             // 涂装腰线
+  [0.03, -0.035, 0, 0.2, 0.025, 0.9, '#d4d8de'],       // 主翼
+  [0.1, -0.08, -0.22, 0.15, 0.06, 0.06, '#8f969f'],    // 左发动机
+  [0.1, -0.08, 0.22, 0.15, 0.06, 0.06, '#8f969f'],     // 右发动机
+  [-0.41, 0.02, 0, 0.1, 0.02, 0.34, '#d4d8de'],        // 平尾
+  [-0.4, 0.13, 0, 0.15, 0.2, 0.025, 'L'],              // 垂尾
+  [-0.5, 0.02, 0, 0.12, 0.08, 0.08, '#f4f5f7'],        // 尾锥
+];
+
 
 const World = {
   engine: null, scene: null, camera: null, canvas: null,
@@ -108,7 +130,7 @@ const World = {
     this._matSolid = new BABYLON.StandardMaterial('mSolid', scene);
     this._matSolid.diffuseColor = BABYLON.Color3.White();
     this._matSolid.specularColor = new BABYLON.Color3(0, 0, 0);
-    /* MC 风格：16×16 像素噪点乘顶点色，方块表面不再是塑料纯色 */
+    /* 像素风格：16×16 像素噪点乘顶点色，方块表面不再是塑料纯色 */
     this._matSolid.diffuseTexture = this._canvasTex((g, S) => {
       const img = g.createImageData(S, S);
       for (let i = 0; i < S * S; i++) {
@@ -158,19 +180,10 @@ const World = {
     /* 医院中文招牌（DynamicTexture 像素字） */
     this._makeHospitalSigns();
 
-    /* 车辆动态实例 */
-    const cubeCar = this._makeCube('cubeCar', this._matSolid);
-    this._carMat = new Float32Array(TRAFFIC.maxCars * 2 * 16);
-    this._carCol = new Float32Array(TRAFFIC.maxCars * 2 * 4);
-    cubeCar.thinInstanceSetBuffer('matrix', this._carMat, 16, false);
-    cubeCar.thinInstanceSetBuffer('color', this._carCol, 4, false);
-    cubeCar.thinInstanceCount = 0;
-    this.meshes.cubeCar = cubeCar;
-
-    /* 飞机动态实例（机身+机翼+尾翼 × maxPlanes） */
+    /* 飞机动态实例（PLANE_PARTS 个部件 × AVIATION.maxPlanes） */
     const cubePlane = this._makeCube('cubePlane', this._matSolid);
-    this._planeMat = new Float32Array(TRAFFIC.maxPlanes * 3 * 16);
-    this._planeCol = new Float32Array(TRAFFIC.maxPlanes * 3 * 4);
+    this._planeMat = new Float32Array(AVIATION.maxPlanes * PLANE_PARTS.length * 16);
+    this._planeCol = new Float32Array(AVIATION.maxPlanes * PLANE_PARTS.length * 4);
     cubePlane.thinInstanceSetBuffer('matrix', this._planeMat, 16, false);
     cubePlane.thinInstanceSetBuffer('color', this._planeCol, 4, false);
     cubePlane.thinInstanceCount = 0;
@@ -187,10 +200,10 @@ const World = {
     this.meshes.cubeRocket = cubeRocket;
     this.rocketState = { phase: 'stand', t: 0, y: 0, tile: null };
 
-    /* 市民小人动态实例（腿/身/头 × 上限） */
+    /* 市民动态实例（方块人形：头 / 头发 / 身体 / 双臂 / 双腿 × 上限） */
     this._czMax = 40;
-    this._czMat = new Float32Array(this._czMax * 3 * 16);
-    this._czCol = new Float32Array(this._czMax * 3 * 4);
+    this._czMat = new Float32Array(this._czMax * 7 * 16);   // 方块人形 7 个方盒
+    this._czCol = new Float32Array(this._czMax * 7 * 4);
     const cubeCz = this._makeCube('cubeCitizen', this._matSolid);
     cubeCz.thinInstanceSetBuffer('matrix', this._czMat, 16, false);
     cubeCz.thinInstanceSetBuffer('color', this._czCol, 4, false);
@@ -285,6 +298,7 @@ const World = {
       r.thinInstanceCount = 0;
       this.meshes.roads[k] = r;
     }
+    this._initVoxel();
     this.syncCity();
     this.setShadowQuality(typeof UI !== 'undefined' && UI.settings ? UI.settings.shadow : 2048);
     return this;
@@ -302,6 +316,8 @@ const World = {
     const rcv = on => {
       if (this.ground) this.ground.receiveShadows = on;
       for (const k of SHADOW_MESHES) if (this.meshes[k]) this.meshes[k].receiveShadows = on;
+      for (const m of this._voxShadowMeshes || []) m.receiveShadows = on;
+      if (this.meshes.shore) this.meshes.shore.receiveShadows = on;
       if (this.meshes.roads) for (const k in this.meshes.roads) this.meshes.roads[k].receiveShadows = on;
     };
     this._shadowSize = size;
@@ -319,6 +335,7 @@ const World = {
         if (BABYLON.ShadowGenerator.QUALITY_LOW !== undefined) sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_LOW;
       }
       for (const k of SHADOW_MESHES) if (this.meshes[k]) sg.addShadowCaster(this.meshes[k]);
+      for (const m of this._voxShadowMeshes || []) sg.addShadowCaster(m, false);
       const sm = sg.getShadowMap();
       if (sm) sm.refreshRate = 0;           // 仅在需要时重绘（见 updateShadows）
       this._shadowGen = sg;
@@ -391,7 +408,34 @@ const World = {
     return dt;
   },
 
+  /* 从 js/voxel/textures.js 的 16×16 像素贴图取像素（pix(x,y) → [r,g,b]）；没加载时返回 null，用旧画法 */
+  _tile(name) {
+    if (typeof TEX === 'undefined' || !TEX.P[name]) return null;
+    const t = TEX.P[name]();
+    return (x, y) => t.get(x & 15, y & 15);
+  },
+  _putPix(g, W, H, fn) {
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = fn(x, y), i = (y * W + x) * 4;
+      img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  },
   _texGrass(season) {
+    /* 草方块顶面：取草方块贴图的明暗，按季节换底色；冬天是雪 */
+    const grass = this._tile('grass_top'), snow = this._tile('snow');
+    if (grass && snow) {
+      const base = _COLORS(GRASS_SEASON[season || 0]), ref = [122, 182, 74];
+      return this._canvasTex((g) => {
+        this._putPix(g, 16, 16, (x, y) => {
+          if ((season || 0) === 3) return snow(x, y);
+          const p = grass(x, y), k = (p[0] + p[1] + p[2]) / (ref[0] + ref[1] + ref[2]);
+          return [Math.min(255, base[0] * 255 * k), Math.min(255, base[1] * 255 * k), Math.min(255, base[2] * 255 * k)];
+        });
+        g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(15, 0, 1, 16); g.fillRect(0, 15, 16, 1);   // 淡淡的格线，方便对齐
+      });
+    }
     const cfg = [
       { base: '#7ec850', shades: ['#74be48', '#86d058', '#6db844'] },      // 春 嫩绿
       { base: '#58a840', shades: ['#4f9c3a', '#61b248', '#468f34'] },      // 夏 深绿
@@ -414,6 +458,7 @@ const World = {
   applySeason(season) {
     this.season = season;
     if (this.ground && this._grassTex) this.ground.material.diffuseTexture = this._grassTex[season];
+    if (this.meshes && this.meshes.skirtEarth && this._skirtTex) this.meshes.skirtEarth.material.diffuseTexture = this._skirtTex[season];
   },
 
   _texWhite() {
@@ -423,6 +468,17 @@ const World = {
   },
 
   _roadBase(g, up) {
+    /* 像素风格：沥青像素噪点（整体提亮，车和标线看得清）+ 深色路缘；Lv4+ 四周换成石砖人行道 */
+    const asphalt = this._tile('asphalt'), pave = this._tile('paving');
+    if (asphalt && pave) {
+      this._putPix(g, 16, 16, (x, y) => {
+        const e = Math.min(x, y, 15 - x, 15 - y);
+        if (up && e < 3) { const p = pave(x, y); return e === 2 ? [p[0] * 0.8, p[1] * 0.8, p[2] * 0.8] : p; }
+        const a = asphalt(x, y), k = e === 0 ? 1.15 : 1.5;
+        return [Math.min(255, a[0] * k), Math.min(255, a[1] * k), Math.min(255, a[2] * k)];
+      });
+      return;
+    }
     g.fillStyle = '#565a60'; g.fillRect(0, 0, 16, 16);
     g.fillStyle = '#4e5257';
     let seed = 31;
@@ -441,6 +497,8 @@ const World = {
   _texRoadT(up)        { return this._canvasTex((g) => { this._roadBase(g, up); }); },
   _texRoadCross(up)    { return this._canvasTex((g) => { this._roadBase(g, up); }); },
   _texBridge() {
+    const planks = this._tile('spruce_planks');
+    if (planks) return this._canvasTex((g) => this._putPix(g, 16, 16, (x, y) => planks(x, y)));
     return this._canvasTex((g) => {
       g.fillStyle = '#9a6b45'; g.fillRect(0, 0, 16, 16);
       g.fillStyle = '#8a5c3a';
@@ -516,7 +574,6 @@ const World = {
       ['hospName', ['医院'], '#8e3f34', '#ffffff', 118],   // 楼顶大牌匾
       ['hospER', ['急诊 入口'], '#22262b', '#ffffff', 50],
       ['hospPharm', ['药房 窗口内'], '#22262b', '#ffffff', 42],
-      ['hospSide', ['健康', '社区', '关怀每一步'], '#8e3f34', '#ffffff', 88, [1.15, 1.15, 0.5]],
       ['hallName', ['市政厅'], '#e8e0cc', '#8e3f34', 76],
       ['schoolName', ['学校'], '#e8d3a0', '#4a3520', 118],   // 草创：乡村小学木牌
       ['schoolName1', ['学校'], '#f2efe6', '#8e3f34', 118],  // 小镇：白底红字石匾
@@ -534,6 +591,7 @@ const World = {
       ['fireName2', ['消防站'], '#c43a3a', '#ffffff', 80],
       ['fireName3', ['应急中心'], '#0b1a2a', '#ff9a30', 60],
       ['hallName3', ['市政中心'], '#0b1a2a', '#ffcf5e', 60],
+      ['airportName', ['国际机场'], '#0b1a2a', '#7fd4ff', 60],
     ];
     this._signKeys = defs.map(d => d[0]);
     for (const [name, lines, bg, fg, fontSize, sizes] of defs) {
@@ -575,6 +633,12 @@ const World = {
     const q = BABYLON.MeshBuilder.CreateBox('water', { width: 1, height: 0.06, depth: 1 }, this.scene);
     const m = new BABYLON.StandardMaterial('waterMat', this.scene);
     m.diffuseColor = BABYLON.Color3.FromHexString('#3f9fdf');
+    /* 像素水面：像素波纹贴图，缓缓流动（updateTerrain 每帧挪 UV） */
+    const water = this._tile('water');
+    if (water) {
+      m.diffuseColor = BABYLON.Color3.FromHexString('#b8dcff');
+      m.diffuseTexture = this._waterTex = this._canvasTex((g) => this._putPix(g, 16, 16, (x, y) => water(x, y)));
+    }
     m.alpha = 0.86;
     m.specularColor = new BABYLON.Color3(0.25, 0.3, 0.3);
     m.emissiveColor = BABYLON.Color3.FromHexString('#1a4a78');
@@ -588,6 +652,172 @@ const World = {
     }
     this.meshes.water = q;
     this._waterMat = m;
+    this._buildSkirt();
+    /* 水边沙滩（syncCity 里按"空草地 + 邻水"摆实例） */
+    const sand = this._tile('sand');
+    const sq = BABYLON.MeshBuilder.CreateBox('shore', { width: 1, height: 1, depth: 1 }, this.scene);
+    const sm = new BABYLON.StandardMaterial('shoreMat', this.scene);
+    sm.specularColor = new BABYLON.Color3(0, 0, 0);
+    if (sand) sm.diffuseTexture = this._canvasTex((g) => this._putPix(g, 16, 16, (x, y) => sand(x, y)));
+    else sm.diffuseColor = BABYLON.Color3.FromHexString('#dccb8f');
+    sq.material = sm;
+    sq.isPickable = false; sq.alwaysSelectAsActiveMesh = true; sq.doNotSyncBoundingInfo = true; sq.freezeWorldMatrix();
+    sq.thinInstanceCount = 0;
+    this.meshes.shore = sq;
+  },
+
+  /* 地图边缘截面：像漂浮的方块沙盘——草皮 / 泥土 / 石头（带矿点）；河流流到边上的格子画成水 + 沙 + 泥土。
+     每条边每格一块 1×2 薄板（贴图 16×32 = 1 格宽 × 2 格深），四季换顶层颜色 */
+  _buildSkirt() {
+    const dirt = this._tile('dirt'), stone = this._tile('stone'), sand = this._tile('sand'), water = this._tile('water');
+    if (!dirt || !stone) return;
+    const scene = this.scene;
+    const tallTex = (fn) => {
+      const dt = new BABYLON.DynamicTexture('skirt' + Math.random(), { width: 16, height: 32 }, scene, false);
+      dt.wrapMode = BABYLON.Texture.WRAP_ADDRESSMODE;
+      const c = document.createElement('canvas'); c.width = 16; c.height = 32;
+      this._putPix(c.getContext('2d'), 16, 32, fn);
+      dt.getContext().drawImage(c, 0, 0); dt.update(false);
+      dt.updateSamplingMode(BABYLON.Texture.NEAREST_SAMPLINGMODE);
+      return dt;
+    };
+    const ore = (x, y) => { const h = ((x * 7349 + y * 1931) ^ (x * y * 31)) & 255; return h < 10 ? [40, 40, 44] : h < 16 ? [200, 160, 120] : null; };
+    const below = (x, y, top) => y < top ? null : y < 16 ? dirt(x, y) : (ore(x, y) || stone(x, y));
+    this._skirtTex = [0, 1, 2, 3].map(s => {
+      const top = _COLORS(GRASS_SEASON[s]);
+      return tallTex((x, y) => {
+        const edge = y < 2 || (y === 2 && (x * 5 + 3) % 4 !== 0) || (y === 3 && (x * 3 + 1) % 7 === 0);
+        if (edge) { const k = 0.9 + ((x * 13 + y * 7) % 5) * 0.05; return s === 3 ? [236 * k, 242 * k, 246 * k] : [top[0] * 255 * k, top[1] * 255 * k, top[2] * 255 * k]; }
+        return below(x, y, 0);
+      });
+    });
+    const waterSide = tallTex((x, y) => y < 6 ? (water ? water(x, y) : [58, 114, 216]) : y < 9 ? (sand ? sand(x, y) : [220, 203, 143]) : below(x, y, 0));
+    const mk = (name, tex) => {
+      const q = BABYLON.MeshBuilder.CreateBox(name, { width: 1, height: 1, depth: 1 }, scene);
+      const m = new BABYLON.StandardMaterial(name + 'Mat', scene);
+      m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
+      q.material = m;
+      q.isPickable = false; q.alwaysSelectAsActiveMesh = true; q.doNotSyncBoundingInfo = true; q.freezeWorldMatrix();
+      return q;
+    };
+    const earth = mk('skirtEarth', this._skirtTex[this.season || 0]), wet = mk('skirtWater', waterSide);
+    const eM = [], wM = [], c = this._city, D = 0.04;
+    const edge = (t, x, z, ry) => this._pushBox(t.terrain === T_WATER ? wM : eM, null, x, -1.002, z, 1, 2, D, ry, '#ffffff');
+    for (let i = 0; i < MAP_W; i++) {
+      edge(c.tile(i, 0), this.g2w(i), this.g2wz(0) - 0.5 - D / 2, 0);
+      edge(c.tile(i, MAP_H - 1), this.g2w(i), this.g2wz(MAP_H - 1) + 0.5 + D / 2, 0);
+    }
+    for (let j = 0; j < MAP_H; j++) {
+      edge(c.tile(0, j), this.g2w(0) - 0.5 - D / 2, this.g2wz(j), Math.PI / 2);
+      edge(c.tile(MAP_W - 1, j), this.g2w(MAP_W - 1) + 0.5 + D / 2, this.g2wz(j), Math.PI / 2);
+    }
+    this._setInstances(earth, eM, null, true);
+    this._setInstances(wet, wM, null, true);
+    this.meshes.skirtEarth = earth; this.meshes.skirtWater = wet;
+  },
+  /* ============================================================
+   * 街道小品（js/voxel/props.js）：路灯按城市时代换样子（1/32 格体素，静态实例，投影），
+   * 车辆六种车型（1/20 格体素，每帧实例；车漆逐车着色），市民是方块人形（7 个方盒，四肢摆动）
+   * 设置"方块建筑"为"关"时全部用旧画法
+   * ============================================================ */
+  _propsOn() { return !!this._voxMats && typeof lampVox !== 'undefined'; },
+  _propTpl(vox, name, shadow) {
+    const m = VoxelKit.mesh(vox, this._voxMats, this.scene, name);
+    const meshes = Object.values(m.meshes);
+    for (const ms of meshes) { ms.alwaysSelectAsActiveMesh = true; ms.doNotSyncBoundingInfo = true; ms.isPickable = false; ms.setEnabled(false); }
+    if (shadow) {
+      this._voxShadowMeshes.push(...m.opaque);
+      if (this._shadowGen) for (const ms of m.opaque) { this._shadowGen.addShadowCaster(ms, false); ms.receiveShadows = true; }
+    }
+    return { meshes, buf: null, cap: 0 };
+  },
+  /* 小品实例矩阵：体素 (vx,vy,vz) → T + R·s·vx + U·s·vy + F·s·vz，锚点 (ax, 0, az) 落在 (X, Y, Z)；F = 前方（水平单位向量），R = F 右手侧 */
+  _propMatrix(M, o, s, ax, az, X, Y, Z, fx, fz) {
+    const rx = fz, rz = -fx;
+    M[o] = rx * s; M[o + 1] = 0; M[o + 2] = rz * s; M[o + 3] = 0;
+    M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0;
+    M[o + 8] = fx * s; M[o + 9] = 0; M[o + 10] = fz * s; M[o + 11] = 0;
+    M[o + 12] = X - (rx * ax + fx * az) * s; M[o + 13] = Y; M[o + 14] = Z - (rz * ax + fz * az) * s; M[o + 15] = 1;
+  },
+  _lampTpl() {
+    if (!this._propsOn()) return null;
+    const era = cityEra(this._city.level), P = this._props || (this._props = { lamp: [], veh: {} });
+    if (!P.lamp[era]) {
+      try { const L = lampVox(era); P.lamp[era] = Object.assign(this._propTpl(L.v, 'prop_lamp' + era, true), { ax: L.ax, az: L.az }); }
+      catch (err) { console.warn('[voxel] 路灯模板失败，用旧路灯', err); return null; }
+    }
+    return P.lamp[era];
+  },
+  _setLamps(tpl, list) {
+    const P = this._props;
+    if (P) for (const L of P.lamp) if (L && L !== tpl) for (const ms of L.meshes) ms.setEnabled(false);
+    if (!tpl) return;
+    const n = list.length / 5, M = new Float32Array(Math.max(1, n) * 16);
+    for (let i = 0; i < n; i++) this._propMatrix(M, i * 16, LAMP_SCALE, tpl.ax, tpl.az, list[i * 5], list[i * 5 + 1], list[i * 5 + 2], list[i * 5 + 3], list[i * 5 + 4]);
+    for (const ms of tpl.meshes) { if (n) { ms.thinInstanceSetBuffer('matrix', M, 16, true); ms.thinInstanceCount = n; } ms.setEnabled(n > 0); }
+  },
+  _vehTpl(kind) {
+    const P = this._props || (this._props = { lamp: [], veh: {} });
+    if (P.veh[kind] === undefined) {
+      try {
+        const V = vehVox(kind), cap = TRAFFIC.maxCars;
+        const paint = this._propTpl(V.paint, 'prop_veh_' + kind + '_p', false), detail = this._propTpl(V.detail, 'prop_veh_' + kind + '_d', false);
+        const M = new Float32Array(cap * 16), C = new Float32Array(cap * 4);
+        for (const ms of paint.meshes) { ms.thinInstanceSetBuffer('matrix', M, 16, false); ms.thinInstanceSetBuffer('color', C, 4, false); ms.thinInstanceCount = 0; }
+        for (const ms of detail.meshes) { ms.thinInstanceSetBuffer('matrix', M, 16, false); ms.thinInstanceCount = 0; }
+        P.veh[kind] = { meshes: [...paint.meshes, ...detail.meshes], paint: paint.meshes, M, C, W: V.W, L: V.L, fixed: V.fixed, n: 0 };
+      } catch (err) { console.warn('[voxel] 车辆模板失败，用旧车辆', kind, err); P.veh[kind] = null; }
+    }
+    return P.veh[kind];
+  },
+  _syncCarsVox(cars) {
+    if (!this._propsOn()) return;
+    for (const k of VEH_KINDS) { const T = this._vehTpl(k); if (T) T.n = 0; }
+    const tiles = this._city.tiles;
+    for (const car of cars) {
+      if (!car._vk) {
+        let r = Math.random() * 100, i = 0;
+        while (i < VEH_KINDS.length - 1 && (r -= VEH_WEIGHTS[i]) > 0) i++;
+        car._vk = VEH_KINDS[i];
+      }
+      const T = this._vehTpl(car._vk);
+      if (!T || T.n >= TRAFFIC.maxCars) continue;
+      const t = car.tileIdx >= 0 ? tiles[car.tileIdx] : null, Y = t && t.bridge ? 0.25 : 0.1;
+      const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+      this._propMatrix(T.M, T.n * 16, VEH_SCALE, T.W / 2, T.L / 2, car.x - MAP_W / 2, Y, car.y - MAP_H / 2, fx, fz);
+      const col = _COLORS(T.fixed || VEH_PALETTE[(car.colorIdx || 0) % VEH_PALETTE.length]), o = T.n * 4;
+      T.C[o] = col[0]; T.C[o + 1] = col[1]; T.C[o + 2] = col[2]; T.C[o + 3] = 1;
+      T.n++;
+    }
+    for (const k of VEH_KINDS) {
+      const T = this._props.veh[k];
+      if (!T) continue;
+      for (const ms of T.meshes) {
+        ms.thinInstanceCount = T.n; ms.setEnabled(T.n > 0);
+        if (T.n) { ms.thinInstanceBufferUpdated('matrix'); if (T.paint.includes(ms)) ms.thinInstanceBufferUpdated('color'); }
+      }
+    }
+  },
+
+  /* 每帧：水面缓缓流动 */
+  updateTerrain(dt) {
+    if (this._waterTex) this._waterTex.vOffset = ((this._waterTex.vOffset || 0) + dt * 0.06) % 1;
+  },
+  _isShore(t) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = this._city.tile(t.x + dx, t.y + dy); if (n && n.terrain === T_WATER) return true; }
+    return false;
+  },
+  /* 树木体素模板：季节 = 时代序号，树种 = 变体（TREE_MIX 按地块坐标哈希选，橡树最多） */
+  _voxTree(t) {
+    if (!this._vox || !this._vox.tree || typeof TREE_MIX === 'undefined') return null;
+    const h = ((t.x * 73856093) ^ (t.y * 19349663)) >>> 0;
+    const vi = TREE_MIX[h % TREE_MIX.length], e = Math.max(0, Math.min(3, this.season || 0));
+    const set = this._vox.tree, k = vi ? 32 + e * 8 + vi : e;
+    if (!set[k]) {
+      try { set[k] = this._voxBuild('tree', e, vi); }
+      catch (err) { console.warn('[voxel] 树木模板生成失败，退回方块树', err); delete this._vox.tree; return null; }
+    }
+    return set[k];
   },
 
   /* 体素建筑原型来自 buildings.js（纯数据，渲染与图鉴共用） */
@@ -647,6 +877,9 @@ const World = {
     for (const k of this._signKeys) signs[k] = [];
     const roadBufs = { straight: [], curve: [], tjunction: [], cross: [], deck: [] };
     const tint = { 1: [], 2: [], 3: [] };
+    this._voxBegin();
+    const shoreM = [];
+    const lampTpl = this._lampTpl(), lampList = lampTpl ? [] : null;   // 体素路灯：x, y, z, 朝向 fx, fz
 
     for (const t of city.tiles) {
       const wx = this.g2w(t.x), wz = this.g2wz(t.y);
@@ -693,9 +926,7 @@ const World = {
           if (parity !== ((dx > 0 || dy > 0) ? 1 : 0)) continue;
           const px = wx + lx, pz = wz + lz;
           const baseY = t.bridge ? 0.25 : 0.1;
-          this._pushBox(solidM, solidC, px, baseY + 0.03, pz, 0.12, 0.06, 0.12, 0, '#8b8578');
-          this._pushBox(solidM, solidC, px, baseY + 0.3, pz, 0.055, 0.5, 0.055, 0, '#3f444a');
-          this._pushBox(neonM, neonC, px, baseY + 0.57, pz, 0.15, 0.1, 0.15, 0, '#ffe9a0');
+          if (lampList) lampList.push(px, baseY, pz, -Math.sign(lx), -Math.sign(lz));   // 灯头朝路中间
         }
         if (t.bridge) {
           const ns = t._bd === 'NS';
@@ -710,31 +941,17 @@ const World = {
         continue;
       }
       if (t.terrain === T_WATER) continue;
+      /* 水边沙滩：空草地且四邻有水 */
+      if (!ov && !t.bld && !t.hold && !t.zone && t.terrain !== T_TREE && this._isShore(t)) this._pushBox(shoreM, null, wx, 0.006, wz, 1, 0.012, 1, 0, '#ffffff');
       /* 地价/污染视图：空地贴地染色 */
       if ((ov === 'value' || ov === 'pollution') && !t.bld && !t.hold) {
         if (ov === 'value') this._pushBox(tintM, tintC, wx, 0.05, wz, 1, 1, 1, 0, lvCol(city.landValue[t.i]));
         else if (city.pollution[t.i] > 0.04) this._pushBox(tintM, tintC, wx, 0.05, wz, 1, 1, 1, 0, polCol(city.pollution[t.i]));
       }
       if (t.terrain === T_TREE) {
-        /* 双层树冠，随季节变色：春嫩绿偶开花 / 夏深绿 / 秋橙红 / 冬雪冠 */
-        const s = 0.72 + ((t.x * 7 + t.y * 13) % 5) * 0.09;
-        const TP = [
-          { a: ['#6fbf5f', '#59d95c', '#7cc96a'], b: '#4f9f4a', bl: 0.14, pa: '#e8a0c0', pb: '#f2c4d8' },
-          { a: ['#3f9f45', '#35903f', '#44954a'], b: '#2f7a38', bl: 0, pa: '', pb: '' },
-          { a: ['#d98f3f', '#c96f3a', '#e0b040'], b: '#a86030', bl: 0, pa: '', pb: '' },
-          { a: ['#eef2f6', '#d8e0e8', '#e4ebf2'], b: '#c4ced8', bl: 0, pa: '', pb: '' },
-        ][this.season || 0];
-        const blossom = TP.bl > 0 && (t.x * 13 + t.y * 7) % 8 === 0;
-        const c1 = blossom ? TP.pa : TP.a[(t.x + t.y) % TP.a.length];
-        const c2 = blossom ? TP.pb : TP.b;
-        /* 树坑 + 散落小石头 */
-        this._pushBox(solidM, solidC, wx, 0.02, wz, 0.5, 0.04, 0.5, 0, tc('#5a4a36'));
-        const h = (t.x * 7 + t.y * 13) % 10;
-        if (h < 4) this._pushBox(solidM, solidC, wx + 0.3, 0.035, wz + 0.18, 0.07, 0.05, 0.06, h * 0.4, '#8f8a80');
-        if (h > 6) this._pushBox(solidM, solidC, wx - 0.28, 0.03, wz - 0.2, 0.05, 0.04, 0.05, h * 0.3, '#9a958c');
-        this._pushBox(solidM, solidC, wx, 0.16, wz, 0.09, 0.26, 0.09, 0, tc('#7a5c3a'));
-        this._pushBox(solidM, solidC, wx, 0.30 + s * 0.13, wz, 0.36 * s + 0.14, 0.26 * s + 0.16, 0.36 * s + 0.14, 0, tc(c1));
-        this._pushBox(solidM, solidC, wx, 0.44 + s * 0.35, wz, 0.22 * s + 0.10, 0.18 * s + 0.12, 0.22 * s + 0.10, 0, tc(c2));
+        /* 体素树（四季换叶）：树种按坐标哈希，朝向随机转 */
+        const vt = this._voxTree(t);
+        if (vt) { const th = ((t.x * 2654435761) ^ (t.y * 40503)) >>> 0; this._voxPush(vt, wx, wz, ((th >>> 5) & 3) * Math.PI / 2, 0, ov ? VX_TREE_CLAY : null); continue; }
         continue;
       }
       if (t.zone && !t.bld) { tint[t.zone].push([wx, wz]); continue; }
@@ -761,6 +978,29 @@ const World = {
         const rW = city.isRoad(t.x - 1, t.y), rE = city.isRoad(t.x + 1, t.y);
         yaw = rS ? 0 : rE ? Math.PI * 1.5 : rN ? Math.PI : rW ? Math.PI / 2
             : (b.variant % 4) * Math.PI / 2;
+      }
+      /* 体素建筑：整栋画模板实例 + 招牌（位置在模型 signs 里，体素坐标）。
+         覆盖视图 → 黏土材质 × 数据颜色；着火 → 墙面泛红、窗里透火光；废弃 / 废墟 → 墙面发暗、窗户熄灯（废墟用瓦砾模型） */
+      const vtpl = b.type === 'ruin' ? this._voxRuin(b) : this._voxKey(b);
+      if (vtpl) {
+        if (b.type === 'ruin' && !(b.foot && b.foot.length > 1)) yaw = ((b.variant >> 2) & 3) * Math.PI / 2;
+        let cb = null, cl = null;
+        if (ov) cb = cl = _COLORS(ovBld(dead ? '#9a9a9a' : burning ? '#e8a888' : '#e8e8e8', b, t));
+        else if (burning) { cb = VX_TINT.burning; cl = VX_TINT.burningLight; }
+        else if (dead) { cb = VX_TINT.dead; cl = VX_TINT.deadLight; }
+        this._voxPush(vtpl, ox, oz, yaw, null, cb, cl);
+        /* 风电塔叶片仍由 updateWind 绘制（故障时停转）：轮毂对准体素模型的机舱前端 */
+        if (b.type === 'power_wind') windHubs.push({ x: ox, z: oz + 0.18, y: 1.72, spin: !(b.offline > 0) && !dead && !burning, phase: (t.i * 0.37) % (Math.PI * 2),
+          col: ov ? ovBld('#f4f6f8', b, t) : dead ? '#777777' : '#f4f6f8' });
+        if (dead) continue;                                         // 废弃 / 废墟不挂招牌
+        const vc = Math.cos(yaw), vs = Math.sin(yaw);
+        for (const [key, vx, vy, vz, sw, sh, sry] of vtpl.signs) {
+          if (!signs[key]) continue;
+          const lx = (vx - vtpl.W / 2) / VOX_PER_TILE, lz = (vz - vtpl.D / 2) / VOX_PER_TILE;
+          this._pushBox(signs[key], null, ox + lx * vc - lz * vs, vy / VOX_PER_TILE + 0.5 / VOX_PER_TILE, oz + lx * vs + lz * vc,
+            sw / VOX_PER_TILE, sh / VOX_PER_TILE, 0.05, (sry || 0) + yaw, '#ffffff');
+        }
+        continue;
       }
       const cs = Math.cos(yaw), sn = Math.sin(yaw);
       const parts = this._bldParts(t, b);
@@ -800,14 +1040,6 @@ const World = {
         const tgt = p.glass ? [glassM, glassC] : p.neon ? [neonM, neonC] : (p.win && !dead) ? [winM, winC] : [solidM, solidC];
         this._pushBox(tgt[0], tgt[1], ox + px, p.y + lift, oz + pz, p.w, p.h, p.d, pry, col);
       }
-      /* 中文招牌：按建筑类型与城市时代查 SIGN_SETS（buildings.js），跟随建筑朝向 */
-      const signSet = SIGN_SETS[b.type];
-      if (signSet && !dead) {
-        for (const [key, lx, ly, lz, sw, sh, sry] of signSet[cityEra(city.level)]) {
-          const px = lx * cs - lz * sn, pz = lx * sn + lz * cs;
-          this._pushBox(signs[key], null, ox + px, ly + lift, oz + pz, sw, sh, 0.05, (sry || 0) + yaw, '#ffffff');
-        }
-      }
     }
 
     for (const k in roadBufs) {
@@ -831,6 +1063,9 @@ const World = {
     this._setInstances(this.meshes.cubeBand, bandM, bandC, true);
     this._windHubs = windHubs;
     this._coalPlants = coalTiles;
+    this._voxEnd();
+    this._setLamps(lampTpl, lampList || []);
+    if (this.meshes.shore) this._setInstances(this.meshes.shore, shoreM, null, true);
     this._spDirty = true;
     this._shadowDirty = true;
     this._setInstances(this.meshes.cubeBandOff, bandOffM, bandOffC, true);
@@ -877,19 +1112,14 @@ const World = {
       key = base;
     }
     else key = b.type;
-    /* 多格建筑：按占地宽高选专用原型（如 school3x3 / hospital4x4） */
-    if (b.foot && b.foot.length > 1) {
-      const fb = footBounds(b.foot);
-      const vk = key + fb.w + 'x' + fb.h;
-      if (this.protos[vk]) key = vk;
-    }
+    /* 旧方块原型（buildings.js）只剩分区楼房、废墟和旧存档的 4×2 机场；其余建筑都是体素模型（js/voxel/）。
+       万一体素模板生成失败，画一个占地大小的灰色方块兜底，不至于隐形 */
     const fn = this.protos[key];
-    if (!fn) return [];
-    /* 市政厅跟随城市等级扩建；ERA_TYPES（学校等）跟随城市时代换外观 */
-    /* 图鉴在 World.init 之前就会构建（此时还没有城市），按 Lv1 处理 */
-    const cityLv = this._city ? this._city.level : 1;
-    const lv = key.startsWith('hall') ? cityLv : ERA_TYPES.has(b.type) ? cityEra(cityLv) : level;
-    const parts = fn.call(this.protos, lv, b.variant, t);
+    if (!fn) {
+      const fb = footBounds(b.foot && b.foot.length ? b.foot : [[0, 0]]);
+      return [{ y: 0.3, w: fb.w - 0.12, h: 0.6, d: fb.h - 0.12, c: '#b8b4ac', win: true }];
+    }
+    const parts = fn.call(this.protos, level, b.variant, t);
 
     /* —— 附属细节（不参与原型定义的随机小物件） —— */
     if (b.zone === 1) {
@@ -926,6 +1156,242 @@ const World = {
 
   /* 建筑图鉴：取某工具的体素部件（不依赖真实地块，坐标以占地中心为原点）
      返回 { parts, w, h, fw, fh }，fw/fh 为占地格数 */
+  /* ============================================================
+   * 体素建筑（js/voxel/）：每种建筑每个时代网格化一次成"模板"（按材质 3~6 个网格），
+   * 地图上每座建筑 = 模板的一个 thin instance。矩阵与 _pushBox 同一套旋转（本地 +z = 门脸，b.rot 决定朝向）。
+   * 体素坐标：x/z 0..W/D 为占地（8 体素 = 1 格），y = 0 是地面；y = -1 的院子表层顶面高出地面 1/16 格。
+   * 覆盖视图、着火、废弃时不走这里，退回方块部件（需要染色）。
+   * ============================================================ */
+  _initVoxel() {
+    this._vox = {};
+    this._voxShadowMeshes = [];
+    /* 设置"方块建筑"：2 全部 · 1 仅公共建筑（分区楼房用简化方块，大城市更省显卡） */
+    this._voxMode = Math.max(1, typeof UI !== 'undefined' && UI.settings && UI.settings.voxel != null ? +UI.settings.voxel : 2);
+    if (typeof VoxelKit === 'undefined' || typeof VOXEL_MODELS === 'undefined') return;
+    try {
+      this._voxMats = VoxelKit.materials(this.scene, 'game');
+      this._voxMats.emit.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35);
+      /* 覆盖视图用"黏土"材质：去掉贴图，只留方块明暗（顶点 AO）× 每栋的数据颜色，像信息视图的白模 */
+      const clay = (n, alpha) => {
+        const m = new BABYLON.StandardMaterial('vx_clay_' + n, this.scene);
+        m.diffuseColor = BABYLON.Color3.White(); m.specularColor = new BABYLON.Color3(0, 0, 0);
+        m.emissiveColor = new BABYLON.Color3(0.24, 0.24, 0.24); m.backFaceCulling = false;
+        if (alpha) m.alpha = alpha;
+        return m;
+      };
+      const cs = clay('solid'), cg = clay('glass', 0.55);
+      this._voxClayMats = { solid: cs, emit: cs, glass: cg, glassLit: cg, water: cg };
+      for (const type in VOXEL_MODELS) this._vox[type] = VOXEL_MODELS[type].map(() => null);   // 按需网格化（首次用到该时代时）
+    } catch (err) {
+      console.warn('[voxel] 体素建筑初始化失败，退回方块部件', err);
+      this._vox = {};
+    }
+  },
+  /* 体素模型的占地：市政厅不是工具（开局自带），用 FOOT_HALL */
+  _voxFoot(type) {
+    if (type === 'hall') return FOOT_HALL;
+    const T = TOOLS[type];
+    return T && T.footprint ? T.footprint : [[0, 0]];
+  },
+  _voxBuild(type, era, vi) {
+    const fb = footBounds(this._voxFoot(type));
+    const W = fb.w * VOX_PER_TILE, D = fb.h * VOX_PER_TILE;
+    const E = VOXEL_MODELS[type][era], built = E.build(vi || 0);
+    return this._voxTplFrom(built, W, D, type + era + (vi ? 'v' + vi : ''), E);
+  },
+  /* 模板网格的种类（solid / emit / glass / glassLit / water）记在网格上：换材质（夜景、覆盖视图）与选实例颜色都靠它 */
+  _voxTagMeshes(m) {
+    const out = [];
+    for (const k in m.meshes) {
+      const ms = m.meshes[k];
+      ms._vxKind = k;
+      ms.alwaysSelectAsActiveMesh = true; ms.doNotSyncBoundingInfo = true; ms.isPickable = false;
+      ms.setEnabled(false);
+      out.push(ms);
+    }
+    return out;
+  },
+  _voxTplFrom(built, W, D, name, E) {
+    const type = name, era = '';
+    const vox = VoxelKit.gameVox(built, W, D, false);          // 主体：不含旗帜/光环/无人机
+    const m = VoxelKit.mesh(vox, this._voxMats, this.scene, 'vox_' + name);
+    const meshes = this._voxTagMeshes(m);
+    this._voxShadowMeshes.push(...m.opaque);
+    /* 晚于阴影初始化建出的模板：补登记投影 / 接收 */
+    if (this._shadowGen) for (const ms of m.opaque) { this._shadowGen.addShadowCaster(ms, false); ms.receiveShadows = true; }
+    /* 动画部件：各自网格化一次，每帧改实例矩阵（不投影，免得阴影图每帧重绘） */
+    const anims = [];
+    for (const a of built.anims || []) {
+      if (a.kind === 'ghost') continue;                       // 预览专用（客机、火箭、风车叶片：游戏里由各自系统绘制）
+      const am = VoxelKit.mesh(a.vox, this._voxMats, this.scene, 'voxa_' + type + era + '_' + a.kind);
+      const ms = this._voxTagMeshes(am);
+      anims.push({
+        kind: a.kind, pivot: a.pivot, meshes: ms, glassLit: am.meshes.glassLit || null, buf: null, cap: 0, cb: null, cl: null,
+        speed: a.speed, bob: a.bob,                               // 可选：转速（弧度/秒）、上下浮动幅度（体素）
+        /* 无人机：绕飞半径收进占地内，高度在楼顶之上 */
+        radius: Math.min(a.radius || 0, Math.min(W, D) / 2 - 1.5),
+        y: a.kind === 'orbit' ? Math.max(a.pivot[1], vox.top + 2) : a.pivot[1],
+      });
+    }
+    const tpl = { meshes, glassLit: m.meshes.glassLit || null, W, D, mats: [], inst: [], cb: [], cl: [], anims, signs: (E && E.signs) || [] };
+    this._voxApplyMats(tpl);
+    return tpl;
+  },
+  setVoxMode(m) {
+    m = Math.max(1, +m || 1); if (m === this._voxMode) return;
+    this._voxMode = m;
+    if (this._city) this.syncCity();
+  },
+  /* 这座建筑用哪个体素模板（公共建筑和市政厅按城市时代，其余按建筑等级）；没有模型返回 null */
+  _voxKey(b) {
+    if (!this._voxMode || (this._voxMode === 1 && b.zone)) return null;
+    const set = this._vox && this._vox[b.type];
+    if (!set) return null;
+    /* 占地格数要和模型一致（1×1 建筑没有 foot；旧存档的 4×2 机场不用 8×6 模型，保留旧外观） */
+    if ((b.foot ? b.foot.length : 1) !== this._voxFoot(b.type).length) return null;
+    const era = ERA_TYPES.has(b.type) || b.type === 'hall' ? cityEra(this._city.level) : (b.level || 1) - 1;
+    const e = Math.min(VOXEL_MODELS[b.type].length - 1, Math.max(0, era));
+    /* 分区楼房每级有多个变体，按 b.variant 选；模板数组下标：变体 0 = 等级 / 时代序号，其余 = 32 + 等级 × 8 + 变体 */
+    const nv = VOXEL_MODELS[b.type][e].variants || 1, vi = (b.variant || 0) % nv;
+    const k = vi ? 32 + e * 8 + vi : e;
+    if (!set[k]) {
+      try { set[k] = this._voxBuild(b.type, e, vi); }
+      catch (err) { console.warn('[voxel] 模板生成失败，退回方块部件', b.type, e, vi, err); delete this._vox[b.type]; return null; }
+    }
+    return set[k];
+  },
+  _voxRuin(b) {
+    if (!this._voxMode || (this._voxMode === 1 && b.zone) || typeof ruinVox === 'undefined' || !this._vox) return null;
+    const fb = footBounds(b.foot && b.foot.length ? b.foot : [[0, 0]]), vi = (b.variant || 0) % 4, key = fb.w + 'x' + fb.h + 'v' + vi;
+    const set = this._vox.ruin || (this._vox.ruin = []), idx = this._ruinIdx || (this._ruinIdx = {});
+    if (idx[key] === undefined) {
+      try {
+        const W = fb.w * VOX_PER_TILE, D = fb.h * VOX_PER_TILE;
+        idx[key] = set.length; set.push(this._voxTplFrom(ruinVox(W, D, vi), W, D, 'ruin' + key, null));
+      } catch (err) { console.warn('[voxel] 废墟模板生成失败，退回方块废墟', err); idx[key] = -1; }
+    }
+    return idx[key] >= 0 ? set[idx[key]] : null;
+  },
+  /* 材质：覆盖视图 → 黏土；否则正常贴图，入夜亮窗玻璃换夜间材质 */
+  _voxApplyMats(tpl) {
+    if (!this._voxMats) return;
+    const clay = !!this._overlay && this._voxClayMats, night = this._winNight;
+    const pick = ms => { const k = ms._vxKind; return clay ? clay[k] || clay.solid : (k === 'glassLit' && night ? this._voxMats.glassNight : this._voxMats[k]); };
+    for (const ms of tpl.meshes) ms.material = pick(ms);
+    for (const A of tpl.anims) for (const ms of A.meshes) ms.material = pick(ms);
+  },
+  _voxBegin() { for (const type in this._vox) for (const tpl of this._vox[type]) if (tpl) { tpl.mats = []; tpl.inst = []; tpl.cb = []; tpl.cl = []; } },
+  _voxPush(tpl, ox, oz, yaw, ty, cb, cl) {
+    const S = 1 / VOX_PER_TILE, c = Math.cos(yaw), s = Math.sin(yaw);
+    cb = cb || VX_WHITE; cl = cl || cb;
+    tpl.cb.push(cb[0], cb[1], cb[2], 1); tpl.cl.push(cl[0], cl[1], cl[2], 1);
+    if (ty == null) ty = 0.5 * S;                              // 建筑：y=-1 院子层露出地面半格体素；树没有院子，传 0 贴地
+    /* 体素 (vx,vy,vz) → 本地 ((vx - W/2)·S, (vy + 0.5)·S, (vz - D/2)·S) → 旋转 → 平移到占地中心 */
+    const lx = -tpl.W / 2 * S, lz = -tpl.D / 2 * S;
+    tpl.inst.push([ox, oz, yaw, (ox * 1.7 + oz * 2.3) % (Math.PI * 2)]);   // 动画用：位置、朝向、相位（各座错开）
+    tpl.mats.push(
+      c * S, 0, s * S, 0,
+      0, S, 0, 0,
+      -s * S, 0, c * S, 0,
+      ox + lx * c - lz * s, ty, oz + lx * s + lz * c, 1
+    );
+  },
+  _voxEnd() {
+    for (const type in this._vox) for (const tpl of this._vox[type]) {
+      if (!tpl) continue;
+      const n = tpl.mats.length / 16;
+      const buf = n ? new Float32Array(tpl.mats) : null;
+      const cb = n ? new Float32Array(tpl.cb) : null, cl = n ? new Float32Array(tpl.cl) : null;
+      for (const ms of tpl.meshes) {
+        if (n) {
+          ms.thinInstanceSetBuffer('matrix', buf, 16, true);
+          ms.thinInstanceSetBuffer('color', VX_LIGHT.has(ms._vxKind) ? cl : cb, 4, true);
+          ms.thinInstanceCount = n;
+        }
+        ms.setEnabled(n > 0);
+      }
+      for (const A of tpl.anims) {
+        if (n > A.cap) {
+          A.cap = Math.max(n, A.cap * 2, 4);
+          A.buf = new Float32Array(A.cap * 16); A.cb = new Float32Array(A.cap * 4); A.cl = new Float32Array(A.cap * 4);
+          for (const ms of A.meshes) { ms.thinInstanceSetBuffer('matrix', A.buf, 16, false); ms.thinInstanceSetBuffer('color', VX_LIGHT.has(ms._vxKind) ? A.cl : A.cb, 4, false); }
+        }
+        if (n) { A.cb.set(cb); A.cl.set(cl); }
+        for (const ms of A.meshes) { ms.thinInstanceCount = n; ms.setEnabled(n > 0); if (n) ms.thinInstanceBufferUpdated('color'); }
+      }
+      this._voxApplyMats(tpl);
+    }
+    this.updateVoxAnims(0);
+  },
+  /* 每帧：旗帜摆动 / 转动部件（光环、旋翼、雷达、警示灯）/ 无人机绕飞。
+     动画部件体素 p → 本地 q = R(θ)(p + pre) + T（体素单位），再套建筑自身的朝向与位置：
+     世界 = R(yaw + θ)·S·p + R(yaw)·S·(R(θ)·pre + T − C) + (ox, S/2, oz)，C = 占地中心 (W/2, 0, D/2) */
+  updateVoxAnims(dt) {
+    if (!this._vox || typeof VOX_PER_TILE === 'undefined') return;   // js/voxel/ 没加载（离线兜底 / Node 冒烟测试）
+    const t = (this._voxClock = (this._voxClock || 0) + dt), S = 1 / VOX_PER_TILE;
+    for (const type in this._vox) for (const tpl of this._vox[type]) {
+      if (!tpl || !tpl.anims.length || !tpl.inst.length) continue;
+      const Cx = tpl.W / 2, Cz = tpl.D / 2;
+      for (const A of tpl.anims) {
+        const M = A.buf, [px, py, pz] = A.pivot;
+        let o = 0;
+        for (const [ox, oz, yaw, ph] of tpl.inst) {
+          let th, prx, prz, Tx, Ty, Tz;
+          if (A.kind === 'flag') {
+            th = Math.sin(t * 2.3 + ph) * 0.22 + Math.sin(t * 5.3 + ph * 1.7) * 0.05;
+            prx = -px; prz = -pz; Tx = px; Ty = 0; Tz = pz;
+          } else if (A.kind === 'spin') {
+            th = t * (A.speed ?? 0.22) + ph;
+            prx = -0.5; prz = -0.5; Tx = px; Ty = py + Math.sin(t * 0.9 + ph) * (A.bob ?? 0.35); Tz = pz;
+          } else {
+            const a = t * (A.speed ?? 0.32) + ph;
+            th = -a;
+            prx = -0.5; prz = -0.5; Tx = px + Math.cos(a) * A.radius; Ty = A.y + Math.sin(t * 1.4 + ph) * 0.6; Tz = pz + Math.sin(a) * A.radius;
+          }
+          const ct = Math.cos(th), st = Math.sin(th);
+          const vx = ct * prx - st * prz + Tx - Cx, vy = Ty, vz = st * prx + ct * prz + Tz - Cz;
+          const cy = Math.cos(yaw), sy = Math.sin(yaw), c = Math.cos(yaw + th), s = Math.sin(yaw + th);
+          M[o] = c * S; M[o + 1] = 0; M[o + 2] = s * S; M[o + 3] = 0;
+          M[o + 4] = 0; M[o + 5] = S; M[o + 6] = 0; M[o + 7] = 0;
+          M[o + 8] = -s * S; M[o + 9] = 0; M[o + 10] = c * S; M[o + 11] = 0;
+          M[o + 12] = ox + S * (cy * vx - sy * vz); M[o + 13] = S / 2 + S * vy; M[o + 14] = oz + S * (sy * vx + cy * vz); M[o + 15] = 1;
+          o += 16;
+        }
+        for (const ms of A.meshes) ms.thinInstanceBufferUpdated('matrix');
+      }
+    }
+  },
+  /* 入夜：灯笼/灯带加亮，约六成玻璃窗换成暖色亮窗 */
+  _voxNight(on) {
+    if (!this._voxMats) return;
+    const e = on ? 1.4 : 0.35;
+    this._voxMats.emit.emissiveColor = new BABYLON.Color3(e, e, e);
+    this._winNight = on;
+    for (const type in this._vox) for (const tpl of this._vox[type]) if (tpl) this._voxApplyMats(tpl);
+  },
+
+  /* 图鉴缩略图：有体素模型的建筑画体素（按当前时代），否则返回 false 由图鉴画方块部件 */
+  voxThumb(canvas, toolId) {
+    if (typeof VoxelKit === 'undefined' || typeof VOXEL_MODELS === 'undefined') return false;
+    /* 分区工具画成熟形态（L2）的楼房，其他建筑按当前城市时代 */
+    const T = TOOLS[toolId], zt = T && T.shape === 'zone' ? ['', 'house', 'shop', 'factory'][T.zone] : null;
+    const type = zt || toolId;
+    if (!VOXEL_MODELS[type]) return false;
+    try {
+      const fb = footBounds(this._voxFoot(type));
+      const set = VOXEL_MODELS[type];
+      const era = Math.min(set.length - 1, zt ? 1 : cityEra(this._city ? this._city.level : 1));
+      const cache = this._voxThumbCache || (this._voxThumbCache = {});
+      const k = type + ':' + era;
+      const vox = cache[k] || (cache[k] = VoxelKit.gameVox(set[era].build(0), fb.w * VOX_PER_TILE, fb.h * VOX_PER_TILE));
+      VoxelKit.thumb(canvas, vox);
+      return true;
+    } catch (err) {
+      console.warn('[voxel] 缩略图失败，改画方块部件', err);
+      return false;
+    }
+  },
+
   previewParts(toolId) {
     const T = TOOLS[toolId];
     if (!T) return null;
@@ -947,38 +1413,7 @@ const World = {
   /* ============================================================
    * 车辆同步（每帧，写入预分配缓冲）
    * ============================================================ */
-  syncCars(cars) {
-    const mesh = this.meshes.cubeCar;
-    const mats = this._carMat, cols = this._carCol;
-    let n = 0;
-    for (const car of cars) {
-      if (n >= TRAFFIC.maxCars) break;
-      const X = car.x - MAP_W / 2, Z = car.y - MAP_H / 2;
-      const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
-      const o = n * 32;
-      /* 车身 */
-      mats[o] = c * 0.34; mats[o + 1] = 0; mats[o + 2] = s * 0.34; mats[o + 3] = 0;
-      mats[o + 4] = 0; mats[o + 5] = 0.14; mats[o + 6] = 0; mats[o + 7] = 0;
-      mats[o + 8] = -s * 0.2; mats[o + 9] = 0; mats[o + 10] = c * 0.2; mats[o + 11] = 0;
-      mats[o + 12] = X; mats[o + 13] = 0.13; mats[o + 14] = Z; mats[o + 15] = 1;
-      /* 车顶舱 */
-      const o2 = o + 16;
-      mats[o2] = c * 0.17; mats[o2 + 1] = 0; mats[o2 + 2] = s * 0.17; mats[o2 + 3] = 0;
-      mats[o2 + 4] = 0; mats[o2 + 5] = 0.12; mats[o2 + 6] = 0; mats[o2 + 7] = 0;
-      mats[o2 + 8] = -s * 0.17; mats[o2 + 9] = 0; mats[o2 + 10] = c * 0.17; mats[o2 + 11] = 0;
-      mats[o2 + 12] = X; mats[o2 + 13] = 0.25; mats[o2 + 14] = Z; mats[o2 + 15] = 1;
-      const col = _COLORS(CAR_COLORS[car.colorIdx % CAR_COLORS.length]);
-      const co = n * 8;
-      cols[co] = col[0]; cols[co + 1] = col[1]; cols[co + 2] = col[2]; cols[co + 3] = 1;
-      cols[co + 4] = Math.min(1, col[0] + 0.3); cols[co + 5] = Math.min(1, col[1] + 0.3); cols[co + 6] = Math.min(1, col[2] + 0.3); cols[co + 7] = 1;
-      n++;
-    }
-    mesh.thinInstanceCount = n * 2;
-    if (n > 0) {
-      mesh.thinInstanceBufferUpdated('matrix');
-      mesh.thinInstanceBufferUpdated('color');
-    }
-  },
+  syncCars(cars) { this._syncCarsVox(cars); },
 
   /* 覆盖视图：null / power / water / traffic / value / pollution */
   setOverlay(mode) {
@@ -1164,37 +1599,39 @@ const World = {
   },
 
   /* ============================================================
-   * 飞机同步（每帧：机身/机翼/尾翼，含俯仰）
+   * 飞机同步（每帧）：PLANE_PARTS 个方块拼一架客机，按机头朝向 hx/hz 与俯仰 pitch 摆放。
+   * 行主序（Babylon v*M）：第 0/1/2 行 = 机体前/上/侧轴 × 尺寸，第 3 行 = 位置；侧轴 = 前 × 上，保证行列式为正
    * ============================================================ */
   syncPlanes(planes) {
     const mesh = this.meshes.cubePlane;
     const mats = this._planeMat, cols = this._planeCol;
+    const NP = PLANE_PARTS.length;
     let n = 0;
     for (const p of planes) {
-      if (n >= TRAFFIC.maxPlanes) break;
+      if (n >= AVIATION.maxPlanes) break;
       const X = p.x - MAP_W / 2, Z = p.y - MAP_H / 2, Y = p.alt;
-      const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw);
-      const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
-      /* Ry·Rx 复合旋转，行主序（Babylon v*M） */
-      const m00 = cy, m01 = sy * sp, m02 = sy * cp;
-      const m10 = 0, m11 = cp, m12 = -sp;
-      const m20 = -sy, m21 = cy * sp, m22 = cy * cp;
-      const box = (bx, by, bz, L, W, H, ci) => {
-        const o = (n * 3 + ci) * 16;
-        mats[o] = m00 * L; mats[o + 1] = m10 * L; mats[o + 2] = m20 * L; mats[o + 3] = 0;
-        mats[o + 4] = m01 * W; mats[o + 5] = m11 * W; mats[o + 6] = m21 * W; mats[o + 7] = 0;
-        mats[o + 8] = m02 * H; mats[o + 9] = m12 * H; mats[o + 10] = m22 * H; mats[o + 11] = 0;
-        mats[o + 12] = X + bx; mats[o + 13] = Y + by; mats[o + 14] = Z + bz; mats[o + 15] = 1;
-        const col = _COLORS(ci === 1 ? '#e8ecf2' : ci === 2 ? '#b8c0c8' : p.color);
-        const co = (n * 3 + ci) * 4;
+      const cp = Math.cos(p.pitch || 0), sp = Math.sin(p.pitch || 0);
+      const fx = p.hx * cp, fy = sp, fz = p.hz * cp;            // 前
+      const ux = -p.hx * sp, uy = cp, uz = -p.hz * sp;          // 上
+      const sx = fy * uz - fz * uy, sy = fz * ux - fx * uz, sz = fx * uy - fy * ux;   // 侧 = 前 × 上
+      const livery = _COLORS(p.color);
+      for (let k = 0; k < NP; k++) {
+        const [bx, by, bz, L, H, W, ck] = PLANE_PARTS[k];
+        const o = (n * NP + k) * 16;
+        mats[o] = fx * L; mats[o + 1] = fy * L; mats[o + 2] = fz * L; mats[o + 3] = 0;
+        mats[o + 4] = ux * H; mats[o + 5] = uy * H; mats[o + 6] = uz * H; mats[o + 7] = 0;
+        mats[o + 8] = sx * W; mats[o + 9] = sy * W; mats[o + 10] = sz * W; mats[o + 11] = 0;
+        mats[o + 12] = X + fx * bx + ux * by + sx * bz;
+        mats[o + 13] = Y + fy * bx + uy * by + sy * bz;
+        mats[o + 14] = Z + fz * bx + uz * by + sz * bz;
+        mats[o + 15] = 1;
+        const col = ck === 'L' ? livery : _COLORS(ck);
+        const co = (n * NP + k) * 4;
         cols[co] = col[0]; cols[co + 1] = col[1]; cols[co + 2] = col[2]; cols[co + 3] = 1;
-      };
-      box(0, 0, 0, 0.6, 0.14, 0.14, 0);        // 机身（颜色条）
-      box(0, 0.02, 0, 0.16, 0.68, 0.05, 1);    // 主翼
-      box(-0.22, 0.06, 0, 0.12, 0.26, 0.05, 2);// 尾翼
+      }
       n++;
     }
-    mesh.thinInstanceCount = n * 3;
+    mesh.thinInstanceCount = n * NP;
     if (n > 0) {
       mesh.thinInstanceBufferUpdated('matrix');
       mesh.thinInstanceBufferUpdated('color');
@@ -1202,38 +1639,39 @@ const World = {
   },
 
   /* 市民小人同步（程序化体素：腿/身/头 + 行走起伏） */
-  syncCitizens(citizens, time) {
-    const mesh = this.meshes.cubeCitizen;
-    const mats = this._czMat, cols = this._czCol;
+  syncCitizens(citizens) { this._syncCitizensMC(citizens); },
+
+  /* 方块人形：腿 / 身体 / 双臂 / 头 / 头发 7 个方盒；走路时手脚绕肩、髋前后摆（左臂与右腿同相） */
+  _syncCitizensMC(citizens) {
+    if (typeof CZ_PARTS === 'undefined') return;
+    const mesh = this.meshes.cubeCitizen, mats = this._czMat, cols = this._czCol, p = CZ_PX, NP = CZ_PARTS.length;
     let n = 0;
     for (const cz of citizens) {
       if (n >= this._czMax) break;
-      const X = cz.x - MAP_W / 2, Z = cz.y - MAP_H / 2;
-      const yaw = Math.atan2(cz.dx || 0, cz.dy || 1);
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      const bob = Math.abs(Math.sin(cz.phase * 6)) * 0.015;
-      const box = (k, y, w, h, d, hex) => {
-        /* 市民整体缩到 0.62：头顶离路面约 0.18，比 L1 小屋门（0.31）矮 */
-        const S = 0.62; y *= S; w *= S; h *= S; d *= S;
-        const o = (n * 3 + k) * 16;
-        mats[o] = c * w; mats[o + 1] = 0; mats[o + 2] = -s * w; mats[o + 3] = 0;
-        mats[o + 4] = 0; mats[o + 5] = h; mats[o + 6] = 0; mats[o + 7] = 0;
-        mats[o + 8] = s * d; mats[o + 9] = 0; mats[o + 10] = c * d; mats[o + 11] = 0;
-        mats[o + 12] = X; mats[o + 13] = 0.1 + y + bob; mats[o + 14] = Z; mats[o + 15] = 1;
-        const col = _COLORS(hex), co = (n * 3 + k) * 4;
-        cols[co] = col[0]; cols[co + 1] = col[1]; cols[co + 2] = col[2]; cols[co + 3] = 1;
-      };
-      const m = cz.model || 0;
-      box(0, 0.05, 0.09, 0.1, 0.06, ['#3a4250', '#5a4a3a', '#2f3f5f'][m % 3]);   // 腿
-      box(1, 0.15, 0.11, 0.11, 0.07, CZ_SHIRTS[m % CZ_SHIRTS.length]);                   // 身
-      box(2, 0.255, 0.08, 0.08, 0.08, CZ_SKIN[m % CZ_SKIN.length]);                       // 头
+      if (cz._m === undefined) cz._m = (Math.random() * 1e9) >>> 0;
+      const t = cz.tile && this._city.tile(cz.tile.x, cz.tile.y);
+      const len = Math.hypot(cz.dx || 0, cz.dy || 0) || 1, fx = (cz.dx || 0) / len, fz = (cz.dx || cz.dy) ? (cz.dy || 0) / len : 1;
+      const rx = fz, rz = -fx;
+      const swing = Math.sin(cz.phase * 6) * 0.6, bob = Math.abs(Math.cos(cz.phase * 6)) * 0.004;
+      const X = cz.x - MAP_W / 2, Y = (t && t.bridge ? 0.25 : 0.1) + bob, Z = cz.y - MAP_H / 2;
+      const col = czColors(cz._m);
+      for (let k = 0; k < NP; k++) {
+        const [name, w, h, d, [px, py, pz], sw] = CZ_PARTS[k];
+        const a = swing * sw, ca = Math.cos(a), sa = Math.sin(a);
+        /* 局部轴：x → R，y → U·cos a + F·sin a，z → −U·sin a + F·cos a；方盒中心 = 关节 + 旋转后的 (0, −h/2, 0) */
+        const cx = px, cy = py - h / 2 * ca, cZ = pz - h / 2 * sa;
+        const o = (n * NP + k) * 16;
+        mats[o] = rx * w * p; mats[o + 1] = 0; mats[o + 2] = rz * w * p; mats[o + 3] = 0;
+        mats[o + 4] = fx * sa * h * p; mats[o + 5] = ca * h * p; mats[o + 6] = fz * sa * h * p; mats[o + 7] = 0;
+        mats[o + 8] = fx * ca * d * p; mats[o + 9] = -sa * d * p; mats[o + 10] = fz * ca * d * p; mats[o + 11] = 0;
+        mats[o + 12] = X + (rx * cx + fx * cZ) * p; mats[o + 13] = Y + cy * p; mats[o + 14] = Z + (rz * cx + fz * cZ) * p; mats[o + 15] = 1;
+        const c = _COLORS(col[name]), co = (n * NP + k) * 4;
+        cols[co] = c[0]; cols[co + 1] = c[1]; cols[co + 2] = c[2]; cols[co + 3] = 1;
+      }
       n++;
     }
-    mesh.thinInstanceCount = n * 3;
-    if (n > 0) {
-      mesh.thinInstanceBufferUpdated('matrix');
-      mesh.thinInstanceBufferUpdated('color');
-    }
+    mesh.thinInstanceCount = n * NP;
+    if (n > 0) { mesh.thinInstanceBufferUpdated('matrix'); mesh.thinInstanceBufferUpdated('color'); }
   },
 
   /* ============================================================
@@ -1299,14 +1737,18 @@ const World = {
     this.camera.alpha = h.alpha; this.camera.beta = h.beta; this.camera.radius = h.radius;
     this.camera.target.x = h.tx; this.camera.target.z = h.tz;
   },
+  /* 镜头在地面上的两个方向（ArcRotateCamera：机位 = 目标 + r·(cos α·sin β, cos β, sin α·sin β)）：
+     前 = 机位指向目标的水平方向 (−cos α, −sin α)，在屏幕上朝正上；右 = (−sin α, cos α)，在屏幕上朝正右 */
+  camAxes() {
+    const a = this.camera.alpha;
+    return { rx: -Math.sin(a), rz: Math.cos(a), fx: -Math.cos(a), fz: -Math.sin(a) };
+  },
+  /* 左键 / 中键拖动平移："抓住地面"——鼠标下的那块地跟着鼠标走 */
   camPanDrag(dx, dy) {
-    const a = this.camera.alpha, r = this.camera.radius;
-    const k = r * 0.0016;
-    const rx = Math.cos(a), rz = -Math.sin(a);   // 屏幕右向
-    const fx = Math.sin(a), fz = Math.cos(a);    // 屏幕上向（地面前向）
+    const k = this.camera.radius * 0.0016, A = this.camAxes();
     const t = this.camera.target;
-    t.x += (-dx * rx + dy * fx) * k;
-    t.z += (-dx * rz + dy * fz) * k;
+    t.x += (-dx * A.rx + dy * A.fx) * k;
+    t.z += (-dx * A.rz + dy * A.fz) * k;
     this._clampTarget();
   },
   camPanDir(fx, fz, k) {
@@ -1380,6 +1822,7 @@ const World = {
         ? new BABYLON.Color3(1.0, 1.0, 1.0)
         : new BABYLON.Color3(0.10, 0.10, 0.12);
       this._roadEmissive(wantNight);
+      this._voxNight(wantNight);
     }
   },
   _roadEmissive(on) {

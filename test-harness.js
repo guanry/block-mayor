@@ -438,7 +438,7 @@ section('M. 摩天大楼 / 机场 / 穿梭站 / Lv6-Lv7');
   city.money = 500000;
   road(10, 10, 30, 10);
   const chkA = city.canPlace('airport', 12, 11);
-  ok(chkA.ok === true, '机场可放置（4 格空地）');
+  ok(chkA.ok === true, '机场可放置（8×6 空地）');
   put(14, 11, 1);
   ok(city.canPlace('airport', 12, 11).ok === false, '跑道范围内有水面不可放置');
   put(14, 11, 0);
@@ -683,6 +683,87 @@ section('R. 工业升级不被自身污染卡死');
   city.demand.R = 0; city.demand.C = 0; city.demand.I = -0.2;
   city.growZones();
   ok(ws.every(b => b.level === 1), '需求为负时不升级');
+}
+
+section('S. 占地分级 / 8×6 机场与航班 / 旧存档迁移');
+{
+  const FB = C('footBounds');
+  const size = id => { const b = FB(C('TOOLS')[id].footprint); return b.w + '×' + b.h; };
+  eq(['police', 'fire', 'landmark'].map(size).join(' '), '2×2 2×2 2×2', '小型 2×2：警察局 / 消防局 / 观光塔');
+  eq(['school', 'hospital', 'plaza', 'spaceport'].map(size).join(' '), '3×3 3×3 3×3 3×3', '中型 3×3：学校 / 医院 / 广场 / 穿梭站');
+  eq(size('park'), '4×4', '公园 4×4');
+  eq(size('airport'), '8×6', '机场 8×6');
+
+  /* 机场：道路在北侧 → 向南展开 6 排；道路在南侧 → 向北展开（rot 2） */
+  const unhold = () => { for (const t of city.tiles) { t.hold = false; t.partOf = null; } };
+  flat(); unhold(); city.money = 1e6; city.level = 6;
+  road(5, 10, 40, 10);
+  ok(city.place('airport', 12, 11, true), '机场 8×6 落地（路北）');
+  const apt = city.tile(12, 11).bld;
+  const fb = FB(apt.foot);
+  ok(apt.rot === 0 && fb.minY === 0 && fb.maxY === 5 && fb.w === 8, '向南展开 6 排、宽 8 格');
+  ok(city.tile(16, 16).hold && city.tile(16, 16).partOf === city.idx(12, 11), '最远一角被占用');
+  road(5, 30, 40, 30);
+  ok(city.place('airport', 24, 29, true), '机场落地（路南，向北展开）');
+  ok(city.tile(24, 29).bld.rot === 2 && FB(city.tile(24, 29).bld.foot).minY === -5, 'rot 2 向北展开 6 排');
+
+  /* 航班：通电通水后模拟 400 秒 */
+  apt.powered = true; apt.watered = true;
+  city.tile(24, 29).bld.powered = false;
+  const atm = C('new AirTrafficManager(__city)');
+  atm.findAirport = () => city.tile(12, 11);
+  const A = C('AVIATION');
+  const phases = new Set();
+  let maxGround = 0, outside = 0, docked = 0, lastPark = 0, departed = 0, landed = 0, maxPlanes = 0;
+  const ax0 = 12 + fb.minX, ax1 = 12 + fb.maxX + 1, ay0 = 11 + fb.minY, ay1 = 11 + fb.maxY + 1;
+  const seen = new Map();
+  for (let k = 0; k < 4000; k++) {
+    atm.update(0.1);
+    let ground = 0;
+    for (const p of atm.planes) {
+      phases.add(p.phase);
+      if (!seen.has(p)) seen.set(p, p.phase);
+      if (p.phase !== 'park' && p.phase !== 'climb' && p.phase !== 'approach') ground++;
+      if (p.alt <= A.groundY + 0.001 && (p.x < ax0 || p.x > ax1 || p.y < ay0 || p.y > ay1)) outside++;
+      if (p.phase === 'roll' && !p._counted) { p._counted = true; departed++; }
+      if (p.phase === 'rollout' && !p._landed) { p._landed = true; landed++; }
+    }
+    maxGround = Math.max(maxGround, ground);
+    maxPlanes = Math.max(maxPlanes, atm.planes.length);
+  }
+  ok(atm.planes.length >= 2, `机场一直有飞机（当前 ${atm.planes.length} 架）`);
+  for (const ph of ['park', 'path', 'lineup', 'roll', 'climb', 'approach', 'rollout', 'dock']) ok(phases.has(ph), `航班阶段出现：${ph}`);
+  ok(landed >= 3 && departed >= 3, `400 秒内降落 ${landed} 架、起飞 ${departed} 架`);
+  eq(maxGround, 1, '跑道/滑行道同一时间只有 1 架飞机在动');
+  eq(outside, 0, '飞机在地面时不离开机场范围');
+  ok(maxPlanes <= A.maxPlanes, `同屏飞机不超上限（最多 ${maxPlanes} 架）`);
+  const parked = atm.planes.filter(p => p.phase === 'park');
+  ok(new Set(parked.map(p => p.gate)).size === parked.length, '停靠的飞机各占一个机位');
+  ok(parked.every(p => Math.abs(p.hz + 1) < 1e-6 && Math.abs(p.y - (11 + 3 + C('AIRPORT_PARK_Z'))) < 1e-6), '停靠时机头朝航站楼（北），停在停机坪');
+
+  /* 旧 4×2 机场：只在跑道起降，不出错 */
+  const old = city.tile(24, 29).bld;
+  old.foot = [[0, 0], [1, 0], [2, 0], [3, 0], [0, -1], [1, -1], [2, -1], [3, -1]]; old.powered = true; old.watered = true;
+  const atm2 = C('new AirTrafficManager(__city)');
+  atm2.findAirport = () => city.tile(24, 29);
+  let ph2 = new Set(), err = null;
+  try { for (let k = 0; k < 1500; k++) { atm2.update(0.1); for (const p of atm2.planes) ph2.add(p.phase); } } catch (e) { err = e; }
+  ok(!err && ph2.has('roll') && ph2.has('approach'), '旧 4×2 机场照常起降' + (err ? '：' + err.message : ''));
+
+  /* 旧存档迁移：医院 4×4 → 3×3、公园 6×6 → 4×4，多出的格子释放 */
+  flat(); unhold(); city.money = 1e6;
+  road(5, 20, 40, 20);
+  const mk = (type, x, y, w, h, ax, ay) => {
+    const b = addBld(x, y, type); b.foot = C(`footprint(${w}, ${h}, ${ax}, ${ay})`); b.rot = 0;
+    for (const [fx, fy] of b.foot) { const ft = city.tile(x + fx, y + fy); ft.hold = true; ft.partOf = city.idx(x, y); }
+    return b;
+  };
+  const hb = mk('hospital', 10, 19, 4, 4, 1, 3), pb = mk('park', 20, 19, 6, 6, 2, 5);
+  city._migrateFootprints();
+  eq(hb.foot.length + '/' + pb.foot.length, '9/16', '读档迁移后医院 9 格、公园 16 格');
+  ok(!city.tile(12, 16).hold && city.tile(12, 16).partOf === null, '医院多出的格子变回空地');
+  ok(!city.tile(23, 14).hold && city.tile(20, 16).hold, '公园多出的格子释放、保留的格子仍被占用');
+  ok(city.canPlace('road', 23, 14).ok, '释放出的格子可以再建设');
 }
 
 section('Q. 公共建筑时代');

@@ -48,7 +48,7 @@ const result = C(`(() => {
     const ok = rot === wantRot && onRoad === 0 && b.foot.length === 9;
     out.push(name + '侧路: rot=' + rot + '(期望' + wantRot + ') 占' + b.foot.length + '格 压路' + onRoad + ' ' + (ok ? '✓' : '✗'));
   }
-  /* 6×6 圆形公园：同样验证四向摆放、占满 36 格且不压路 */
+  /* 4×4 公园（BUILD 3.5 起，原 6×6）：同样验证四向摆放、占满 16 格且不压路 */
   for (const [dx, dy, name, wantRot] of dirs) {
     const c = new City(1);
     for (let y = 16; y < 40; y++) for (let x = 16; x < 40; x++) {
@@ -74,7 +74,7 @@ const result = C(`(() => {
       const t = c.tile(ax + fx, ay + fy);
       if (t.road) onRoad++;
     }
-    const ok = rot === wantRot && onRoad === 0 && b.foot.length === 36;
+    const ok = rot === wantRot && onRoad === 0 && b.foot.length === 16;
     out.push('公园' + name + '侧路: rot=' + rot + '(期望' + wantRot + ') 占' + b.foot.length + '格 压路' + onRoad + ' ' + (ok ? '✓' : '✗'));
   }
   return out.join('\\n');

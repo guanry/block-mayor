@@ -44,6 +44,7 @@ const Main = {
     this.airTraffic = new AirTrafficManager(this.city);
     this.citizenMgr = new CitizenManager(this.city);
     this.bindInput();
+    Photo.init();
     this.selectTool('inspect');
     UI.refreshHUD(this.city);
     UI.refreshRCI(this.city);
@@ -310,6 +311,7 @@ const Main = {
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       this._keys[e.key] = true;
+      if (Photo.onKey(e)) return;           // 拍照模式：只留镜头键，其余快捷键交给拍照工具条
       const k = e.key.toLowerCase();
       /* Esc 依次关闭：弹窗 → 下拉/面板/子菜单 → 当前工具 */
       if (e.key === 'Escape') {
@@ -326,6 +328,7 @@ const Main = {
       if (k === '.') World.camera.alpha += 0.15;
       if (e.key === 'Home') { World.resetCamera(); UI.toast('🎥', '已回到开局视角'); }
       if (k === 'p') { UI.toggleCatalog(); AudioSys.play('click'); }
+      if (k === 'f') { Photo.enter(); return; }
       if (k === 'h') this.toggleHeatView();
       if (k === 'o') UI.cycleView();
       if (e.key === 'F2') { this.setSpeed(this.speed === 0 ? 1 : 0); }
@@ -349,6 +352,7 @@ const Main = {
 
   /* 悬停：预览 + 信息（不节流——节流会丢掉最后一次 move，预览停在旧位置，看起来像"点偏了"） */
   hover(px, py) {
+    if (Photo.active) return;            // 拍照模式不显示悬停信息
     const t = World.pickTile(px, py);
     if (!t) { this.clearOverlay(); UI.showTooltip(''); return; }
     UI.showTooltip(this.city.tileInfo(t.x, t.y), px, py);
@@ -404,6 +408,7 @@ const Main = {
       if (this.started && this.speed > 0) this.monthTick();
     }
     this.dayProgress = (this.dayProgress + step / dayLen) % 1;
+    Photo.update(dt);                  // 拍照模式：定格时刻 / 环绕运镜
     World.updateDayNight(this.dayProgress);
 
     /* 交通（含拥堵回写） */
@@ -413,15 +418,14 @@ const Main = {
       World.syncCars([]);
     }
     /* 航空：航班起降 */
-    if (this.started && this.speed > 0) {
-      this.airTraffic.update(dt * this.speed);
-      World.syncPlanes(this.airTraffic.planes);
-    } else {
-      World.syncPlanes([]);
-    }
+    /* 暂停时飞机停在原处（只停更新，照常绘制） */
+    if (this.started && this.speed > 0) this.airTraffic.update(dt * this.speed);
+    World.syncPlanes(this.started ? this.airTraffic.planes : []);
     /* 火箭发射循环（不受暂停影响——远景演出） */
     World.updateRocket(dt);
     World.updateWind(dt);
+    World.updateVoxAnims(dt);          // 体素建筑：旗帜 / 光环 / 无人机
+    World.updateTerrain(dt);           // 水面流动
     World.updateShadows(dt);
     /* 季节与天气：检测变化 → 应用视觉/音效；雨雪粒子 */
     if (city.season !== this._lastSeason) {
@@ -473,10 +477,13 @@ const Main = {
     /* 键盘平移相机 */
     const k = this._keys;
     const pan = 24 * dt * (World.camera.radius / 34);
-    if (k['ArrowUp']) World.camPanDir(Math.sin(World.camera.alpha), Math.cos(World.camera.alpha), pan);
-    if (k['ArrowDown']) World.camPanDir(-Math.sin(World.camera.alpha), -Math.cos(World.camera.alpha), pan);
-    if (k['ArrowLeft']) World.camPanDir(-Math.cos(World.camera.alpha), Math.sin(World.camera.alpha), pan);
-    if (k['ArrowRight']) World.camPanDir(Math.cos(World.camera.alpha), -Math.sin(World.camera.alpha), pan);
+    if (k['ArrowUp'] || k['ArrowDown'] || k['ArrowLeft'] || k['ArrowRight']) {
+      const A = World.camAxes();                       // 屏幕正上 / 正右在地面上的方向
+      if (k['ArrowUp']) World.camPanDir(A.fx, A.fz, pan);
+      if (k['ArrowDown']) World.camPanDir(-A.fx, -A.fz, pan);
+      if (k['ArrowLeft']) World.camPanDir(-A.rx, -A.rz, pan);
+      if (k['ArrowRight']) World.camPanDir(A.rx, A.rz, pan);
+    }
 
     /* HUD 低频刷新 */
     this._hudT += dt;
@@ -493,6 +500,7 @@ const Main = {
     if (this._mmT > 1) { this._mmT = 0; UI.drawMinimap(city, this.view); }
 
     World.scene.render();
+    Photo.afterRender();               // 拍照：渲染完的这一帧立刻读画布
   },
 
   /* ============================================================

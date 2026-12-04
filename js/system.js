@@ -28,6 +28,12 @@ const DAY_SECONDS = 60;
 
 /* ---------- 工具定义（可建造项） ---------- */
 /* shape: 'road' 拖画 | 'zone' 涂色 | 'building' 单点 | 'bulldoze' 推平 */
+/* 占地分级（统一规则：越重要、服务越大，占地越大）
+     1×1 公用设施：火电厂 / 风电塔 / 水厂 / 太阳能
+     2×2 小型：警察局 / 消防局 / 观光塔
+     3×3 中型：学校 / 医院 / 中央广场 / 市政厅 / 穿梭站
+     4×4 大型：公园
+     8×6 特大：国际机场（跑道 8 格长） */
 /* footprint(w,h,ax,ay)：以锚点为前缘，向图内（负 y）延伸的多格占地 */
 function footprint(w, h, ax, ay) {
   const out = [];
@@ -57,14 +63,14 @@ const TOOLS = {
   power_wind:{ id: 'power_wind',name: '风电塔', shape: 'building', cost: 700,  upkeep: 15, power: 600,  desc: '清洁能源，供电 600，无污染', key: 's' },
   water_plant:{id: 'water_plant',name: '水厂',  shape: 'building', cost: 900,  upkeep: 28, water: 2400, desc: '供应 2400 供水', key: 'd' },
   school:    { id: 'school',    name: '学校',   shape: 'building', cost: 700,  upkeep: 32, radius: 11, service: 'edu',    footprint: footprint(3, 3, 1, 2), desc: '3×3 校园。覆盖半径内住宅获得教育加成；外观随城市时代升级（茅草校舍 → 红砖学堂 → 现代校园 → 未来学院）', key: 'z' },
-  hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', footprint: footprint(4, 4, 1, 3), desc: '4×4 医院。覆盖半径内住宅获得医疗加成，抵御疫情；外观随城市时代升级（卫生所 → 社区医院 → 现代医院 → 医疗中心）', key: 'x' },
+  hospital:  { id: 'hospital',  name: '医院',   shape: 'building', cost: 850,  upkeep: 38, radius: 11, service: 'health', footprint: footprint(3, 3, 1, 2), desc: '3×3 医院。覆盖半径内住宅获得医疗加成，抵御疫情；外观随城市时代升级（卫生所 → 社区医院 → 现代医院 → 医疗中心）', key: 'x' },
   police:    { id: 'police',    name: '警察局', shape: 'building', cost: 550,  upkeep: 26, radius: 13, service: 'safety', footprint: footprint(2, 2, 1, 1), desc: '2×2 警局。降低犯罪，提升安全；外观随城市时代升级（岗哨 → 警察所 → 警察局 → 安全中心）', key: 'c' },
   fire:      { id: 'fire',      name: '消防局', shape: 'building', cost: 600,  upkeep: 26, radius: 13, service: 'firecover', footprint: footprint(2, 2, 1, 1), desc: '2×2 消防局。扑灭火灾、阻止蔓延，没它火会烧连营；外观随城市时代升级（救火会 → 消防局 → 消防站 → 应急中心）', key: 'v' },
-  park:      { id: 'park',      name: '公园',   shape: 'building', cost: 1500, upkeep: 28, radius: 9,  service: 'leisure', footprint: footprint(6, 6, 2, 5), desc: '6×6 公园，提升周边休闲度与地价；外观随城市时代升级（村头林地 → 街心公园 → 城市公园 → 生态穹顶公园）', key: 'b' },
+  park:      { id: 'park',      name: '公园',   shape: 'building', cost: 1500, upkeep: 28, radius: 9,  service: 'leisure', footprint: footprint(4, 4, 1, 3), desc: '4×4 公园，提升周边休闲度与地价；外观随城市时代升级（村头林地 → 街心公园 → 城市公园 → 生态穹顶公园）', key: 'b' },
   plaza:     { id: 'plaza',     name: '中央广场', shape: 'building', cost: 900,  upkeep: 14, radius: 12, service: 'leisure', levelReq: 3, footprint: footprint(3, 3, 1, 2), desc: '3×3 广场，强力休闲 + 地价光环（Lv3 解锁）；外观随城市时代升级（喷泉广场 → 市民广场 → 全息广场）', key: 'g' },
   solar:     { id: 'solar',     name: '太阳能', shape: 'building', cost: 1600, upkeep: 22, power: 1800, levelReq: 4, desc: '清洁发电 1800，无污染不会故障（Lv4 解锁）', key: 'n' },
   landmark:  { id: 'landmark',  name: '观光塔', shape: 'building', cost: 2600, upkeep: 45, radius: 18, service: 'leisure', levelReq: 5, footprint: footprint(2, 2, 1, 1), desc: '2×2 城市地标：超大休闲覆盖，全体市民骄傲（Lv5 解锁）', key: 'm' },
-  airport:   { id: 'airport',   name: '国际机场', shape: 'building', cost: 8000, upkeep: 150, jobs: 80, power: 150, water: 100, footprint: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]], levelReq: 6, desc: '4×2 航空枢纽：80 航空岗位 + 每月旅游收入 ¥260，航班起降（Lv6 解锁）。锚点在左，向右 4 格；航站楼在锚点一排，跑道在背离道路的一排', key: 'j' },
+  airport:   { id: 'airport',   name: '国际机场', shape: 'building', cost: 8000, upkeep: 150, jobs: 80, power: 150, water: 100, footprint: footprint(8, 6, 3, 0), levelReq: 6, desc: '8×6 航空枢纽：80 航空岗位 + 每月旅游收入 ¥260（Lv6 解锁）。临路一排是航站楼与塔台，往里依次是 3 个停机位、滑行道、整条跑道；客机降落→滑行→靠桥停靠→推出→起飞', key: 'j' },
   spaceport: { id: 'spaceport', name: '穿梭站', shape: 'building', cost: 15000, upkeep: 260, jobs: 45, power: 220, water: 130, levelReq: 7, footprint: footprint(3, 3, 1, 2), desc: '3×3 宇宙穿梭站：45 岗位 + 每月星际旅游收入 ¥520，定期火箭发射（Lv7 解锁）', key: 'k' },
 };
 const TOOL_GROUPS = [
@@ -105,6 +111,8 @@ const ERAS = [
   { name: '未来', icon: '🛸', from: 6 },   // Lv6-7 航空 / 星际时代：白色流线、悬浮光环、霓虹
 ];
 function cityEra(level) { return level >= 6 ? 3 : level >= 4 ? 2 : level >= 3 ? 1 : 0; }
+/* 随城市时代换外观的公共建筑（体素模型按 cityEra 选，跨时代时放彩屑；市政厅另按城市时代） */
+const ERA_TYPES = new Set(['school', 'hospital', 'police', 'fire', 'park', 'plaza']);
 
 const DEMOTE_RATIO = 0.85;   // 人口跌破升级线的 85% 才降级
 const LEVEL_ICONS = ['🏕️', '🏡', '🏙️', '🌆', '🌃', '🛫', '🚀'];
@@ -225,11 +233,22 @@ const WEATHER_INFO = {
 const AVIATION = {
   incomeAirport: 260,        // 每月旅游收入/机场（需通电通水）
   incomeSpaceport: 520,      // 每月星际旅游收入/穿梭站
-  maxPlanes: 3,              // 同屏飞机上限
-  spawnEvery: 16,            // 出飞秒数
+  maxPlanes: 6,              // 同屏飞机上限（3 架停机位 + 空中/滑行）
+  spawnEvery: 5,             // 两次起降之间至少间隔（秒）；跑道/滑行道同一时间只给一架飞机用
+  minPark: 12,               // 靠桥停留至少（秒）后才推出起飞
   cruiseY: 4.4,              // 巡航高度
-  speed: 5.5,                // 飞行速度（格/秒）
+  speed: 5.5,                // 巡航速度（格/秒）
+  taxiSpeed: 0.9,            // 滑行速度
+  rotateSpeed: 3.0,          // 起飞抬轮速度
+  approachSpeed: 3.6,        // 进近速度
+  groundY: 0.2,              // 机身中心离地高度（地面滑行时）
+  turnRate: 3.0,             // 地面转向角速度（弧度/秒）
 };
+/* 机场 8×6 布局（本地坐标：机场中心为原点，|x|≤4、|z|≤3，-z 一排临路）——buildings.js 造型与 traffic.js 航班共用 */
+const AIRPORT_GATES = [-2.6, -1.0, 0.6];   // 3 个机位的 x
+const AIRPORT_PARK_Z = -1.1;               // 停靠时机身中心 z（机头朝航站楼）
+const AIRPORT_TAXI_Z = 0.5;                // 滑行道中心线
+const AIRPORT_RUN_Z = 2.0;                 // 跑道中心线
 const ROCKET = {
   launchEvery: 42,           // 发射周期秒
   ascendTime: 5,             // 上升耗时

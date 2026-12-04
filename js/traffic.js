@@ -106,58 +106,130 @@ class Car {
   }
 }
 
-/* ---------- 飞机（机场航班起降） ---------- */
+/* ---------- 飞机（机场航班：进近 → 接地滑跑 → 滑行 → 靠桥停靠 → 推出 → 滑行 → 起飞） ----------
+   地面动作都在"机场本地坐标"里算（机场中心为原点，+x 沿跑道，-z 为临路航站楼一侧，布局常量 AIRPORT_*），
+   每帧换算成网格坐标 x/y（格中心 = 下标 + 0.5）与机头朝向 hx/hz 交给 World.syncPlanes。
+   rot 2 的机场整体转 180°：本地 (x,z) → (-x,-z)。旧存档的 4×2 机场没有机位，只在跑道上起降。 */
+const AIR_LIVERY = ['#d94f4f', '#2f6fd0', '#2fae7a', '#e8a23a', '#8a5fd0', '#1aa3b8'];
+
+function airportLayout(tile) {
+  const b = tile.bld, fb = footBounds(b.foot && b.foot.length ? b.foot : [[0, 0]]);
+  const full = fb.w >= 8 && fb.h >= 6;
+  return {
+    cx: tile.x + fb.cx + 0.5, cy: tile.y + fb.cy + 0.5, s: b.rot === 2 ? -1 : 1,
+    hw: fb.w / 2, runZ: full ? AIRPORT_RUN_Z : fb.h / 2 - 0.5, taxiZ: AIRPORT_TAXI_Z, parkZ: AIRPORT_PARK_Z,
+    gates: full ? AIRPORT_GATES : [], full,
+  };
+}
+
 class Airplane {
-  constructor(mode, airport) {
-    this.mode = mode;                       // takeoff / landing
-    this.ax = airport.x; this.ay = airport.y;
-    /* 4×2 机场：跑道在非锚点那一排（向南展开 +1 / 向北展开 -1），y 取跑道中心线 */
-    const foot = (airport.bld && airport.bld.foot) || [];
-    const runRow = foot.some(f => f[1] < 0) ? airport.y - 1 : foot.some(f => f[1] > 0) ? airport.y + 1 : airport.y;
-    this.color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
-    if (mode === 'takeoff') {
-      this.x = airport.x + 1.1; this.y = runRow + 0.5;
-      this.alt = 0.28; this.vspeed = 0;
-      this.dirX = 1;                        // 向东起飞
+  /* mode: 'parked'（停在机位 gate）/ 'landing'（远处进近，落地后去机位 gate；旧机场 gate=-1 落地即结束）/ 'takeoff'（旧机场：跑道头直接起飞） */
+  constructor(L, mode, gate) {
+    const A = AVIATION;
+    this.L = L; this.gate = gate; this.holdsGate = gate >= 0;
+    this.color = AIR_LIVERY[Math.floor(Math.random() * AIR_LIVERY.length)];
+    this.alt = A.groundY; this.pitch = 0; this.v = 0; this.done = false; this.parkT = 0; this.path = null;
+    if (mode === 'parked') {
+      this.lx = L.gates[gate]; this.lz = L.parkZ; this.ang = -Math.PI / 2; this.phase = 'park';
+    } else if (mode === 'landing') {
+      this.xT = -L.hw + 1.0;                       // 接地点：跑道西头往里半格
+      this.lx = this.xT - 36; this.lz = L.runZ; this.ang = 0;
+      this.v = A.approachSpeed; this.alt = A.cruiseY; this.phase = 'approach';
     } else {
-      this.x = MAP_W + 5; this.y = runRow + 0.5;
-      this.alt = AVIATION.cruiseY;
-      this.dirX = -1;                       // 从东面进场
+      this.lx = -L.hw + 0.5; this.lz = L.runZ; this.ang = 0; this.v = A.taxiSpeed; this.phase = 'roll';
     }
-    this.yaw = this.dirX > 0 ? Math.PI / 2 : -Math.PI / 2;   // 渲染朝向
-    this.pitch = 0;
-    this.speed = AVIATION.speed;
-    this.done = false;
+    this._sync();
   }
 
+  /* 推出（倒退到滑行道）→ 沿滑行道到西头 → 联络道进跑道 → 对准 → 起飞 */
+  depart() {
+    const L = this.L, e = -L.hw + 0.5;
+    this.path = [{ x: this.lx, z: L.taxiZ, rev: true }, { x: e, z: L.taxiZ }, { x: e, z: L.runZ }];
+    this.after = 'lineup'; this.phase = 'path';
+  }
+
+  _turnTo(target, dt) {
+    let d = target - this.ang;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    const m = AVIATION.turnRate * dt;
+    this.ang += Math.max(-m, Math.min(m, d));
+    return Math.abs(d) <= m;
+  }
+  _pitchTo(target, dt) { this.pitch += (target - this.pitch) * Math.min(1, dt * 4); }
+
   update(dt) {
-    const sp = this.speed * dt * this.dirX;
-    if (this.mode === 'takeoff') {
-      this.x += sp;
-      const runwayEnd = this.ax + 3.4;
-      if (this.x > runwayEnd) {
-        /* 离地爬升 */
-        this.alt = Math.min(AVIATION.cruiseY, this.alt + dt * 1.6);
-        this.pitch = this.alt >= AVIATION.cruiseY ? 0 : 0.35;
-      } else {
-        this.pitch = 0;
-        this.alt = 0.28 + Math.sin(this.x * 6) * 0.01;   // 滑跑微颠
+    const A = AVIATION, L = this.L;
+    switch (this.phase) {
+      case 'park':
+        this.parkT += dt;
+        break;
+      case 'path': {
+        let move = A.taxiSpeed * dt, turned = false;
+        while (move > 1e-9 && this.path.length) {
+          const wp = this.path[0], dx = wp.x - this.lx, dz = wp.z - this.lz, d = Math.hypot(dx, dz);
+          if (!turned && d > 1e-6) { this._turnTo(wp.rev ? Math.atan2(-dz, -dx) : Math.atan2(dz, dx), dt); turned = true; }
+          if (d <= move) { this.lx = wp.x; this.lz = wp.z; move -= d; this.path.shift(); }
+          else { this.lx += dx / d * move; this.lz += dz / d * move; move = 0; }
+        }
+        if (!this.path.length) {
+          if (this.after === 'lineup') this.phase = 'lineup';
+          else { this.phase = 'dock'; this.parkT = 0; this.v = 0; }
+        }
+        break;
       }
-      if (this.x > MAP_W + 6) this.done = true;
-    } else {
-      this.x += sp;
-      const glideStart = this.ax + 3.6;
-      if (this.x < glideStart) {
-        /* 下滑接地 */
-        this.alt = Math.max(0.28, this.alt - dt * 1.9);
-        this.pitch = this.alt > 0.32 ? -0.3 : 0;
-        if (this.alt <= 0.29 && this.x < this.ax + 1.0) this.done = true;   // 刹车滑跑结束
-      } else {
-        this.alt = Math.max(AVIATION.cruiseY, this.alt - dt * 0.4);
-        this.pitch = 0;
+      case 'dock':                                    // 到位后把机头摆正对准航站楼
+        this.parkT += dt;
+        if (this._turnTo(-Math.PI / 2, dt)) { this.ang = -Math.PI / 2; this.phase = 'park'; }
+        break;
+      case 'lineup':                                  // 原地转向对准跑道
+        if (this._turnTo(0, dt)) {
+          this.ang = 0; this.phase = 'roll'; this.v = A.taxiSpeed; this.holdsGate = false;   // 起降无音效
+        }
+        break;
+      case 'roll':                                    // 起飞滑跑加速
+        this.v += 1.8 * dt; this.lx += this.v * dt; this.alt = A.groundY;
+        if (this.v >= A.rotateSpeed) this.phase = 'climb';
+        break;
+      case 'climb':                                   // 抬头爬升，飞出地图后结束
+        this.v = Math.min(A.speed, this.v + 1.0 * dt);
+        this.lx += this.v * dt;
+        this.alt = Math.min(A.cruiseY, this.alt + this.v * 0.3 * dt);
+        this._pitchTo(this.alt < A.cruiseY - 0.05 ? 0.28 : 0, dt);
+        break;
+      case 'approach': {                              // 沿 0.14 下滑道进近，接地后转滑跑
+        this.lx += this.v * dt;
+        const g = A.groundY + (this.xT - this.lx) * 0.14;
+        this.alt = Math.max(A.groundY, Math.min(A.cruiseY, g));
+        this._pitchTo(g < A.cruiseY && this.alt > A.groundY + 0.03 ? -0.08 : 0, dt);
+        if (this.lx >= this.xT) { this.lx = this.xT; this.alt = A.groundY; this.phase = 'rollout'; }
+        break;
       }
-      if (this.x < this.ax - 2) this.done = true;
+      case 'rollout': {                               // 减速滑跑到跑道东头，转入联络道 → 滑行道 → 机位
+        this._pitchTo(0, dt);
+        this.v = Math.max(A.taxiSpeed, this.v - 1.5 * dt);
+        this.lx += this.v * dt;
+        const exitX = L.hw - 0.5;
+        if (this.lx >= exitX) {
+          this.lx = exitX;
+          if (L.full && this.gate >= 0) {
+            const gx = L.gates[this.gate];
+            this.path = [{ x: exitX, z: L.taxiZ }, { x: gx, z: L.taxiZ }, { x: gx, z: L.parkZ }];
+            this.after = 'park'; this.phase = 'path'; this.v = A.taxiSpeed;
+          } else this.done = true;
+        }
+        break;
+      }
     }
+    this._sync();
+    if (this.phase === 'climb' && (this.x < -8 || this.x > MAP_W + 8 || this.y < -8 || this.y > MAP_H + 8)) this.done = true;
+  }
+
+  /* 本地 → 网格坐标与朝向（渲染读 x/y/alt/hx/hz/pitch） */
+  _sync() {
+    const L = this.L;
+    this.x = L.cx + L.s * this.lx; this.y = L.cy + L.s * this.lz;
+    this.hx = L.s * Math.cos(this.ang); this.hz = L.s * Math.sin(this.ang);
   }
 }
 
@@ -165,8 +237,10 @@ class AirTrafficManager {
   constructor(city) {
     this.city = city;
     this.planes = [];
-    this.timer = 6;
-    this.nextTakeoff = true;
+    this.timer = 3;
+    this.nextTakeoff = false;
+    this.aptKey = null;
+    this.L = null;
   }
 
   findAirport() {
@@ -177,16 +251,40 @@ class AirTrafficManager {
     return null;
   }
 
+  /* 跑道/滑行道上有飞机（滑行、滑跑、进近）时不安排下一架；停靠与爬升离场不占用 */
+  busy() { return this.planes.some(p => p.phase !== 'park' && p.phase !== 'climb'); }
+
   update(dt) {
     const apt = this.findAirport();
+    const key = apt ? apt.i + ':' + (apt.bld.rot || 0) + ':' + (apt.bld.foot ? apt.bld.foot.length : 1) : null;
+    if (key !== this.aptKey) {
+      /* 机场建成/拆除/停电：重置航班；新机场先停 2 架客机，马上有生气 */
+      this.aptKey = key; this.planes = []; this.timer = 3;
+      this.L = apt ? airportLayout(apt) : null;
+      if (this.L && this.L.full) {
+        for (const g of [0, 2]) { const p = new Airplane(this.L, 'parked', g); p.parkT = g * 4; this.planes.push(p); }
+      }
+    }
+    if (!this.L) return;
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.timer = AVIATION.spawnEvery;
-      if (apt && this.planes.length < AVIATION.maxPlanes) {
-        const mode = this.nextTakeoff ? 'takeoff' : 'landing';
-        this.planes.push(new Airplane(mode, apt));
-        this.nextTakeoff = !this.nextTakeoff;
-        AudioSys.play('jet');
+      this.timer = 1;
+      if (!this.busy() && this.planes.length < AVIATION.maxPlanes) {
+        const L = this.L;
+        if (L.full) {
+          const ready = this.planes.filter(p => p.phase === 'park' && p.parkT >= AVIATION.minPark).sort((a, b) => b.parkT - a.parkT);
+          const used = new Set(this.planes.filter(p => p.holdsGate).map(p => p.gate));
+          const free = L.gates.map((_, g) => g).filter(g => !used.has(g));
+          if (ready.length && (this.nextTakeoff || !free.length)) {
+            ready[0].depart(); this.nextTakeoff = false; this.timer = AVIATION.spawnEvery;
+          } else if (free.length) {
+            this.planes.push(new Airplane(L, 'landing', free[Math.floor(Math.random() * free.length)]));
+            this.nextTakeoff = true; this.timer = AVIATION.spawnEvery;
+          }
+        } else {
+          this.planes.push(new Airplane(L, this.nextTakeoff ? 'takeoff' : 'landing', -1));
+          this.nextTakeoff = !this.nextTakeoff; this.timer = AVIATION.spawnEvery;
+        }
       }
     }
     for (let i = this.planes.length - 1; i >= 0; i--) {
@@ -196,7 +294,7 @@ class AirTrafficManager {
     }
   }
 
-  clear() { this.planes = []; }
+  clear() { this.planes = []; this.aptKey = null; this.L = null; }
 }
 
 /* ---------- 市民小人（沿街漫步） ---------- */

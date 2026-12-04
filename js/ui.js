@@ -180,8 +180,10 @@ const UI = {
         });
         grid.appendChild(card);
         /* 渲染缩略图（等距体素；工具型用大图标） */
-        const preview = World.previewParts(id);
-        if (preview && preview.parts && preview.parts.length) {
+        const voxDone = World.voxThumb(cv, id);   // 有体素模型的建筑（学校）画体素贴图
+        const preview = voxDone ? null : World.previewParts(id);
+        if (voxDone) { /* 已画好 */ }
+        else if (preview && preview.parts && preview.parts.length) {
           this._drawVoxel(cv, preview, id);
         } else {
           ctxText(cv, T.icon || '▪');
@@ -286,9 +288,10 @@ const UI = {
   /* ============================================================
    * 设置（localStorage 持久化）
    * ============================================================ */
-  settings: { scale: 1, vol: 0.5, debug: 0, shadow: 2048, dayLen: 60 },
+  settings: { scale: 1, vol: 0.5, debug: 0, shadow: 2048, dayLen: 60, voxel: 2 },
   loadSettings() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('blockmayor.settings') || '{}')); } catch (e) {}
+    if (!(+this.settings.voxel >= 1)) this.settings.voxel = 1;   // BUILD 3.14 起没有"关"（旧方块公共建筑已删除）
     this.applySettings();
   },
   saveSettings() {
@@ -300,8 +303,9 @@ const UI = {
     document.body.classList.toggle('debug', !!s.debug);
     if (AudioSys.setVolume) AudioSys.setVolume(s.vol);
     if (typeof World !== 'undefined' && World.scene && World._shadowSize !== s.shadow) World.setShadowQuality(s.shadow);
+    if (typeof World !== 'undefined' && World.scene && World.setVoxMode) World.setVoxMode(s.voxel);
     const mark = (id, v) => { for (const b of document.querySelectorAll(`#${id} button`)) b.classList.toggle('on', +b.dataset.v === +v); };
-    mark('optScale', s.scale); mark('optVol', s.vol); mark('optShadow', s.shadow); mark('optDay', s.dayLen); mark('optDebug', s.debug ? 1 : 0);
+    mark('optScale', s.scale); mark('optVol', s.vol); mark('optShadow', s.shadow); mark('optVoxel', s.voxel); mark('optDay', s.dayLen); mark('optDebug', s.debug ? 1 : 0);
     if (this.els.btnMute) this.els.btnMute.textContent = s.vol > 0 ? '🔊' : '🔇';
     requestAnimationFrame(() => this.layout());
   },
@@ -316,7 +320,7 @@ const UI = {
         });
       }
     };
-    set('optScale', 'scale'); set('optVol', 'vol'); set('optShadow', 'shadow'); set('optDay', 'dayLen'); set('optDebug', 'debug');
+    set('optScale', 'scale'); set('optVol', 'vol'); set('optShadow', 'shadow'); set('optVoxel', 'voxel'); set('optDay', 'dayLen'); set('optDebug', 'debug');
   },
   toggleDebug() { this.settings.debug = this.settings.debug ? 0 : 1; this.applySettings(); this.saveSettings(); },
 
