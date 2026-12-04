@@ -1,3 +1,4 @@
 .workbuddy/
 *.log
 .assets-preview/
+dist/
