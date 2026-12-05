@@ -571,27 +571,27 @@ const World = {
   /* 医院招牌：中文像素字，NEAREST 采样保持体素风 */
   _makeHospitalSigns() {
     const defs = [
-      ['hospName', ['医院'], '#8e3f34', '#ffffff', 118],   // 楼顶大牌匾
-      ['hospER', ['急诊 入口'], '#22262b', '#ffffff', 50],
-      ['hospPharm', ['药房 窗口内'], '#22262b', '#ffffff', 42],
-      ['hallName', ['市政厅'], '#e8e0cc', '#8e3f34', 76],
-      ['schoolName', ['学校'], '#e8d3a0', '#4a3520', 118],   // 草创：乡村小学木牌
-      ['schoolName1', ['学校'], '#f2efe6', '#8e3f34', 118],  // 小镇：白底红字石匾
-      ['schoolName2', ['学校'], '#2f5fa8', '#ffffff', 118],  // 现代：蓝底白字
-      ['schoolName3', ['未来学院'], '#0b1a2a', '#4fc4ff', 64],   // 未来：深色底 + 青色发光字
-      ['clinicName', ['卫生所'], '#e8d3a0', '#8e3f34', 80],
-      ['hospName2', ['医院'], '#c43a3a', '#ffffff', 118],
-      ['hospName3', ['医疗中心'], '#0b1a2a', '#4fff8f', 60],
-      ['policeName0', ['治安'], '#e8d3a0', '#2f3f5f', 118],
-      ['policeName1', ['警察'], '#f2efe6', '#2f5fa8', 118],
-      ['policeName2', ['公安'], '#2f5fa8', '#ffffff', 118],
-      ['policeName3', ['安全中心'], '#0b1a2a', '#4f8fff', 60],
-      ['fireName0', ['救火'], '#e8d3a0', '#8e3f34', 118],
-      ['fireName1', ['消防'], '#f2efe6', '#c43a3a', 118],
-      ['fireName2', ['消防站'], '#c43a3a', '#ffffff', 80],
-      ['fireName3', ['应急中心'], '#0b1a2a', '#ff9a30', 60],
-      ['hallName3', ['市政中心'], '#0b1a2a', '#ffcf5e', 60],
-      ['airportName', ['国际机场'], '#0b1a2a', '#7fd4ff', 60],
+      ['hospName', [TR('医院')], '#8e3f34', '#ffffff', 118],   // 楼顶大牌匾
+      ['hospER', [TR('急诊 入口')], '#22262b', '#ffffff', 50],
+      ['hospPharm', [TR('药房 窗口内')], '#22262b', '#ffffff', 42],
+      ['hallName', [TR('市政厅')], '#e8e0cc', '#8e3f34', 76],
+      ['schoolName', [TR('学校')], '#e8d3a0', '#4a3520', 118],   // 草创：乡村小学木牌
+      ['schoolName1', [TR('学校')], '#f2efe6', '#8e3f34', 118],  // 小镇：白底红字石匾
+      ['schoolName2', [TR('学校')], '#2f5fa8', '#ffffff', 118],  // 现代：蓝底白字
+      ['schoolName3', [TR('未来学院')], '#0b1a2a', '#4fc4ff', 64],   // 未来：深色底 + 青色发光字
+      ['clinicName', [TR('卫生所')], '#e8d3a0', '#8e3f34', 80],
+      ['hospName2', [TR('医院')], '#c43a3a', '#ffffff', 118],
+      ['hospName3', [TR('医疗中心')], '#0b1a2a', '#4fff8f', 60],
+      ['policeName0', [TR('治安')], '#e8d3a0', '#2f3f5f', 118],
+      ['policeName1', [TR('警察')], '#f2efe6', '#2f5fa8', 118],
+      ['policeName2', [TR('公安')], '#2f5fa8', '#ffffff', 118],
+      ['policeName3', [TR('安全中心')], '#0b1a2a', '#4f8fff', 60],
+      ['fireName0', [TR('救火')], '#e8d3a0', '#8e3f34', 118],
+      ['fireName1', [TR('消防')], '#f2efe6', '#c43a3a', 118],
+      ['fireName2', [TR('消防站')], '#c43a3a', '#ffffff', 80],
+      ['fireName3', [TR('应急中心')], '#0b1a2a', '#ff9a30', 60],
+      ['hallName3', [TR('市政中心')], '#0b1a2a', '#ffcf5e', 60],
+      ['airportName', [TR('国际机场')], '#0b1a2a', '#7fd4ff', 60],
     ];
     this._signKeys = defs.map(d => d[0]);
     for (const [name, lines, bg, fg, fontSize, sizes] of defs) {
@@ -608,7 +608,14 @@ const World = {
           const h = weights[i] / total;
           const fs = Math.round(fontSize * (0.55 + 0.45 * weights[i] / Math.max(...weights)));
           g.font = `bold ${fs}px "Microsoft YaHei", "PingFang SC", sans-serif`;
-          g.fillText(ln, S / 2, S * (acc + h / 2));
+          /* 英文招牌：转大写，用 fillText 的 maxWidth 横向压进牌面（贴图是方的、牌面是横长条，贴上去会再拉宽）；
+             压得比 40% 还窄就改缩字号，免得字太细 */
+          const en = typeof LANG !== 'undefined' && LANG === 'en', txt = en ? ln.toUpperCase() : ln, lim = S * 0.92;
+          if (en) {
+            const tw = g.measureText ? g.measureText(txt).width : 0;
+            if (tw > lim && lim / tw < 0.4) g.font = `bold ${Math.floor(fs * (lim / tw) / 0.4)}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+            g.fillText(txt, S / 2, S * (acc + h / 2), lim);
+          } else g.fillText(txt, S / 2, S * (acc + h / 2));
           acc += h;
         });
       }, 256);
@@ -1804,8 +1811,13 @@ const World = {
     this.scene.fogDensity = (a.fog + (b.fog - a.fog) * f) * wm.fog;
     this.sun.diffuse = BABYLON.Color3.FromHexString(sunC);
     this.sun.intensity = (a.sunI + (b.sunI - a.sunI) * f) * wm.sun;
+    /* 夜间亮度（设置：0 暗 / 1 标准 / 2 亮）：天黑后抬高环境光、偏冷的月光色，建筑轮廓看得清；天空仍是夜色 */
+    const lift = [0, 1, 1.7][typeof UI !== 'undefined' && UI.settings && UI.settings.night != null ? +UI.settings.night : 1] || 0;
+    const nf = clamp((0.12 - e) / 0.26, 0, 1) * lift;
+    if (nf > 0) hemiC = _mixHex(hemiC, '#8a9ac8', Math.min(1, nf * 0.45));
     this.hemi.diffuse = BABYLON.Color3.FromHexString(hemiC);
-    this.hemi.intensity = (a.hemiI + (b.hemiI - a.hemiI) * f) * (1 - wm.gray * 0.3);
+    this.hemi.intensity = (a.hemiI + (b.hemiI - a.hemiI) * f + nf * 0.3) * (1 - wm.gray * 0.3);
+    if (nf > 0) this.sun.intensity += nf * 0.08;
     /* 太阳方位：东升西落 */
     const ang = t01 * Math.PI * 2;
     const dx = Math.cos(ang), dy = Math.max(e, -0.25), dz = 0.42;

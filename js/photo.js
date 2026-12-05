@@ -9,20 +9,20 @@
 'use strict';
 
 const PHOTO_FILTERS = [
-  { name: '原色', css: '' },
-  { name: '暖阳', css: 'sepia(0.2) saturate(1.25) brightness(1.04) contrast(1.05)' },
-  { name: '清新', css: 'saturate(1.35) brightness(1.06) contrast(1.02)' },
-  { name: '胶片', css: 'contrast(1.12) saturate(0.8) sepia(0.14) brightness(1.03)' },
-  { name: '冷调', css: 'saturate(0.92) hue-rotate(10deg) brightness(0.98) contrast(1.08)' },
-  { name: '黑白', css: 'grayscale(1) contrast(1.18)' },
+  { name: TR('原色'), css: '' },
+  { name: TR('暖阳'), css: 'sepia(0.2) saturate(1.25) brightness(1.04) contrast(1.05)' },
+  { name: TR('清新'), css: 'saturate(1.35) brightness(1.06) contrast(1.02)' },
+  { name: TR('胶片'), css: 'contrast(1.12) saturate(0.8) sepia(0.14) brightness(1.03)' },
+  { name: TR('冷调'), css: 'saturate(0.92) hue-rotate(10deg) brightness(0.98) contrast(1.08)' },
+  { name: TR('黑白'), css: 'grayscale(1) contrast(1.18)' },
 ];
 /* 画幅：ratio = 宽 / 高，0 = 跟屏幕一样 */
 const PHOTO_FRAMES = [
-  { name: '全屏', ratio: 0 },
-  { name: '宽银幕', ratio: 2.35 },
+  { name: TR('全屏'), ratio: 0 },
+  { name: TR('宽银幕'), ratio: 2.35 },
   { name: '16:9', ratio: 16 / 9 },
-  { name: '方形', ratio: 1 },
-  { name: '竖屏', ratio: 9 / 16 },
+  { name: TR('方形'), ratio: 1 },
+  { name: TR('竖屏'), ratio: 9 / 16 },
 ];
 /* 拍照时放宽的镜头限制：可以贴近、压低到快水平 */
 const PHOTO_CAM = { lowerRadius: 1.6, lowerBeta: 0.05, upperBeta: 1.54, minZ: 0.12 };
@@ -43,22 +43,7 @@ const Photo = {
   init() {
     const bar = document.createElement('div');
     bar.id = 'photoBar'; bar.className = 'card';
-    bar.innerHTML = `
-      <button id="phShoot" class="phMain" title="拍照（空格 / 回车）">📸 拍照</button>
-      <span class="phSep"></span>
-      <span class="phGroup" title="拖动定格时刻（[ ] 键微调）"><span id="phClock" class="num">12:00</span>
-        <input id="phHour" type="range" min="0" max="24" step="0.25" value="12"><button id="phLock" title="定格时刻：昼夜不再流动">🔒 定格时刻</button></span>
-      <button id="phFreeze" title="定格画面：车辆、行人、飞机停下">⏸ 定格画面</button>
-      <span class="phSep"></span>
-      <button id="phFilter" title="滤镜（G）">🎨 <b>原色</b></button>
-      <button id="phFrame" title="画幅（R）">🖼️ <b>全屏</b></button>
-      <button id="phVig" title="暗角">◐ 暗角</button>
-      <button id="phMark" title="右下角水印：城市名、日期、人口">🏷️ 水印</button>
-      <button id="phHd" title="高清：按 2 倍分辨率出图">HD 2×</button>
-      <button id="phOrbit" title="环绕运镜：镜头慢慢绕着当前中心转">🌀 环绕</button>
-      <span class="phSep"></span>
-      <button id="phExit" title="退出拍照模式（Esc / F）">✕ 退出</button>
-      <div id="phHint">右键拖动旋转 · 滚轮缩放可贴近街道 · 方向键平移 · <span class="kbd">Tab</span> 隐藏工具条</div>`;
+    bar.innerHTML = TR('\n      <button id="phShoot" class="phMain" title="拍照（空格 / 回车）">📸 拍照</button>\n      <span class="phSep"></span>\n      <span class="phGroup" title="拖动定格时刻（[ ] 键微调）"><span id="phClock" class="num">12:00</span>\n        <input id="phHour" type="range" min="0" max="24" step="0.25" value="12"><button id="phLock" title="定格时刻：昼夜不再流动">🔒 定格时刻</button></span>\n      <button id="phFreeze" title="定格画面：车辆、行人、飞机停下">⏸ 定格画面</button>\n      <span class="phSep"></span>\n      <button id="phFilter" title="滤镜（G）">🎨 <b>原色</b></button>\n      <button id="phFrame" title="画幅（R）">🖼️ <b>全屏</b></button>\n      <button id="phVig" title="暗角">◐ 暗角</button>\n      <button id="phMark" title="右下角水印：城市名、日期、人口">🏷️ 水印</button>\n      <button id="phHd" title="高清：按 2 倍分辨率出图">HD 2×</button>\n      <button id="phOrbit" title="环绕运镜：镜头慢慢绕着当前中心转">🌀 环绕</button>\n      <span class="phSep"></span>\n      <button id="phExit" title="退出拍照模式（Esc / F）">✕ 退出</button>\n      <div id="phHint">右键拖动旋转 · 滚轮缩放可贴近街道 · 方向键平移 · <span class="kbd">Tab</span> 隐藏工具条</div>');
     document.body.appendChild(bar);
     const fr = document.createElement('div');
     fr.id = 'photoFrame';
@@ -178,11 +163,11 @@ const Photo = {
   },
 
   _markText() {
-    const c = Main.city, name = (UI.els.cityName && UI.els.cityName.textContent) || '方块';
+    const c = Main.city, name = (UI.els.cityName && UI.els.cityName.textContent) || TR('方块');
     const era = ERAS[cityEra(c.level)], cl = CITY_LEVELS[c.level - 1];
-    return [`方块市长 · ${name}市`,
-      `${c.year}.${String(c.month || 1).padStart(2, '0')} · ${cl ? cl.name : 'Lv' + c.level} · 人口 ${(c.stats.pop || 0).toLocaleString('en-US')}`,
-      `${era.icon} ${era.name}时代 · ${String(Math.floor(this.hour)).padStart(2, '0')}:${String(Math.round(this.hour % 1 * 60) % 60).padStart(2, '0')}`];
+    return [TR('方块市长 · {0}市', name),
+      TR('{0}.{1} · {2} · 人口 {3}', c.year, String(c.month || 1).padStart(2, '0'), cl ? cl.name : 'Lv' + c.level, (c.stats.pop || 0).toLocaleString('en-US')),
+      TR('{0} {1}时代 · {2}:{3}', era.icon, era.name, String(Math.floor(this.hour)).padStart(2, '0'), String(Math.round(this.hour % 1 * 60) % 60).padStart(2, '0'))];
   },
 
   _refreshClock() {
@@ -262,9 +247,9 @@ const Photo = {
       }
       const c = Main.city, name = ((UI.els.cityName && UI.els.cityName.textContent) || 'city').replace(/[\\/:*?"<>|\s]/g, '');
       const d = new Date(), stamp = [d.getHours(), d.getMinutes(), d.getSeconds()].map(v => String(v).padStart(2, '0')).join('');
-      const file = `方块市长_${name}_${c.year}-${String(c.month || 1).padStart(2, '0')}_${stamp}.png`;
+      const file = TR('方块市长_{0}_{1}-{2}_{3}.png', name, c.year, String(c.month || 1).padStart(2, '0'), stamp);
       out.toBlob(blob => {
-        if (!blob) { this._fail('浏览器没能生成图片'); return; }
+        if (!blob) { this._fail(TR('浏览器没能生成图片')); return; }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = file;
         document.body.appendChild(a); a.click(); a.remove();
@@ -272,7 +257,7 @@ const Photo = {
         if (s._url) URL.revokeObjectURL(s._url);
         s._url = url; s.href = url;
         s.querySelector('img').src = url;
-        s.querySelector('.cap').textContent = `已保存 ${ow}×${oh} · ${file}`;
+        s.querySelector('.cap').textContent = TR('已保存 {0}×{1} · {2}', ow, oh, file);
         s.classList.add('show'); this._shotT = 4;
       }, 'image/png');
       /* 闪光 + 快门声 */
@@ -291,7 +276,7 @@ const Photo = {
   _fail(msg) {
     const s = this.els.shot;
     s.removeAttribute('href'); s.querySelector('img').removeAttribute('src');
-    s.querySelector('.cap').textContent = '⚠️ 拍照失败：' + msg;
+    s.querySelector('.cap').textContent = TR('⚠️ 拍照失败：') + msg;
     s.classList.add('show'); this._shotT = 4;
   },
 };

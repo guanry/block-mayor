@@ -154,16 +154,16 @@ const UI = {
         nm.className = 'catName'; nm.textContent = T.name; card.appendChild(nm);
         const cs = document.createElement('div');
         cs.className = 'catCost';
-        cs.textContent = T.shape === 'inspect' ? '免费' : `¥${T.cost}${T.shape === 'building' ? '' : '/格'}`;
+        cs.textContent = T.shape === 'inspect' ? TR('免费') : `¥${T.cost}${T.shape === 'building' ? '' : TR('/格')}`;
         card.appendChild(cs);
         const sz = document.createElement('div');
         sz.className = 'catSize';
         let sizeTxt = '';
         if (T.footprint && T.footprint.length > 1) {
           const fb = footBounds(T.footprint);
-          sizeTxt = `占地 ${fb.w}×${fb.h}`;
-        } else if (T.shape === 'zone' || T.shape === 'road') sizeTxt = '按格拖画';
-        else if (T.shape !== 'inspect') sizeTxt = '占地 1×1';
+          sizeTxt = TR('占地 {0}×{1}', fb.w, fb.h);
+        } else if (T.shape === 'zone' || T.shape === 'road') sizeTxt = TR('按格拖画');
+        else if (T.shape !== 'inspect') sizeTxt = TR('占地 1×1');
         sz.textContent = sizeTxt; card.appendChild(sz);
         card.title = T.desc || '';
         if (locked) {
@@ -172,7 +172,7 @@ const UI = {
         }
         card.addEventListener('click', () => {
           if (locked && Main.city.level < T.levelReq) {
-            UI.toast('🔒', `${T.name} 需城市 Lv${T.levelReq} 解锁`, 'bad'); return;
+            UI.toast('🔒', TR('{0} 需城市 Lv{1} 解锁', T.name, T.levelReq), 'bad'); return;
           }
           Main.selectTool(id);
           AudioSys.play('click');
@@ -217,12 +217,12 @@ const UI = {
    * 覆盖视图
    * ============================================================ */
   VIEWS: [
-    { id: null,        name: '常规',     icon: '🗺️' },
-    { id: 'traffic',   name: '交通拥堵', icon: '🚗' },
-    { id: 'power',     name: '电力覆盖', icon: '⚡' },
-    { id: 'water',     name: '供水覆盖', icon: '💧' },
-    { id: 'value',     name: '地价',     icon: '💎' },
-    { id: 'pollution', name: '污染',     icon: '🏭' },
+    { id: null,        name: TR('常规'),     icon: '🗺️' },
+    { id: 'traffic',   name: TR('交通拥堵'), icon: '🚗' },
+    { id: 'power',     name: TR('电力覆盖'), icon: '⚡' },
+    { id: 'water',     name: TR('供水覆盖'), icon: '💧' },
+    { id: 'value',     name: TR('地价'),     icon: '💎' },
+    { id: 'pollution', name: TR('污染'),     icon: '🏭' },
   ],
   view: null,
 
@@ -248,14 +248,14 @@ const UI = {
     this.els.viewName.textContent = v.name;
     this.els.btnView.classList.toggle('active', !!this.view);
     for (const b of this.els.viewMenu.children) b.classList.toggle('on', (b.dataset.v || null) === this.view);
-    this.els.minimapTitle.textContent = '城市地图 · ' + v.name;
+    this.els.minimapTitle.textContent = TR('城市地图 · ') + v.name;
     const L = {
-      null: [['#3faf49', '住宅'], ['#3f8fd9', '商业'], ['#c9a52f', '工业'], ['#8b8f95', '道路']],
-      traffic: [['#6fd36f', '畅通'], ['#ffb347', '缓行'], ['#ff3524', '拥堵']],
-      power: [['#3fd65a', '有电'], ['#ff3b30', '停电'], ['#ffd54a', '电厂']],
-      water: [['#3fa8ff', '有水'], ['#ff3b30', '停水'], ['#4fc4ff', '水厂']],
-      value: [['#e0523f', '低'], ['#f2c94c', '中'], ['#3fbf5a', '高']],
-      pollution: [['#f2d16b', '轻'], ['#7a3f1a', '重']],
+      null: [['#3faf49', TR('住宅')], ['#3f8fd9', TR('商业')], ['#c9a52f', TR('工业')], ['#8b8f95', TR('道路')]],
+      traffic: [['#6fd36f', TR('畅通')], ['#ffb347', TR('缓行')], ['#ff3524', TR('拥堵')]],
+      power: [['#3fd65a', TR('有电')], ['#ff3b30', TR('停电')], ['#ffd54a', TR('电厂')]],
+      water: [['#3fa8ff', TR('有水')], ['#ff3b30', TR('停水')], ['#4fc4ff', TR('水厂')]],
+      value: [['#e0523f', TR('低')], ['#f2c94c', TR('中')], ['#3fbf5a', TR('高')]],
+      pollution: [['#f2d16b', TR('轻')], ['#7a3f1a', TR('重')]],
     }[this.view];
     this.els.minimapLegend.innerHTML = L.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
   },
@@ -288,7 +288,7 @@ const UI = {
   /* ============================================================
    * 设置（localStorage 持久化）
    * ============================================================ */
-  settings: { scale: 1, vol: 0.5, debug: 0, shadow: 2048, dayLen: 60, voxel: 2 },
+  settings: { scale: 1, vol: 0.5, debug: 0, shadow: 2048, dayLen: 60, voxel: 2, night: 1 },
   loadSettings() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('blockmayor.settings') || '{}')); } catch (e) {}
     if (!(+this.settings.voxel >= 1)) this.settings.voxel = 1;   // BUILD 3.14 起没有"关"（旧方块公共建筑已删除）
@@ -305,7 +305,7 @@ const UI = {
     if (typeof World !== 'undefined' && World.scene && World._shadowSize !== s.shadow) World.setShadowQuality(s.shadow);
     if (typeof World !== 'undefined' && World.scene && World.setVoxMode) World.setVoxMode(s.voxel);
     const mark = (id, v) => { for (const b of document.querySelectorAll(`#${id} button`)) b.classList.toggle('on', +b.dataset.v === +v); };
-    mark('optScale', s.scale); mark('optVol', s.vol); mark('optShadow', s.shadow); mark('optVoxel', s.voxel); mark('optDay', s.dayLen); mark('optDebug', s.debug ? 1 : 0);
+    mark('optScale', s.scale); mark('optVol', s.vol); mark('optShadow', s.shadow); mark('optVoxel', s.voxel); mark('optDay', s.dayLen); mark('optDebug', s.debug ? 1 : 0); mark('optNight', s.night);
     if (this.els.btnMute) this.els.btnMute.textContent = s.vol > 0 ? '🔊' : '🔇';
     requestAnimationFrame(() => this.layout());
   },
@@ -320,7 +320,7 @@ const UI = {
         });
       }
     };
-    set('optScale', 'scale'); set('optVol', 'vol'); set('optShadow', 'shadow'); set('optVoxel', 'voxel'); set('optDay', 'dayLen'); set('optDebug', 'debug');
+    set('optScale', 'scale'); set('optVol', 'vol'); set('optShadow', 'shadow'); set('optVoxel', 'voxel'); set('optDay', 'dayLen'); set('optDebug', 'debug'); set('optNight', 'night');
   },
   toggleDebug() { this.settings.debug = this.settings.debug ? 0 : 1; this.applySettings(); this.saveSettings(); },
 
@@ -354,11 +354,8 @@ const UI = {
     /* RCI 需求条（双向，中线为 0） */
     const rci = document.createElement('div');
     rci.id = 'rciBox';
-    rci.title = '分区需求：中线右侧为需求、左侧为过剩';
-    rci.innerHTML = `
-      <div class="rci"><span class="r">宅</span><div class="bar slot"><div class="fill" id="rciR" style="background:var(--green)"></div></div></div>
-      <div class="rci"><span class="c">商</span><div class="bar slot"><div class="fill" id="rciC" style="background:var(--blue)"></div></div></div>
-      <div class="rci"><span class="i">工</span><div class="bar slot"><div class="fill" id="rciI" style="background:var(--gold)"></div></div></div>`;
+    rci.title = TR('分区需求：中线右侧为需求、左侧为过剩');
+    rci.innerHTML = TR('\n      <div class="rci"><span class="r">宅</span><div class="bar slot"><div class="fill" id="rciR" style="background:var(--green)"></div></div></div>\n      <div class="rci"><span class="c">商</span><div class="bar slot"><div class="fill" id="rciC" style="background:var(--blue)"></div></div></div>\n      <div class="rci"><span class="i">工</span><div class="bar slot"><div class="fill" id="rciI" style="background:var(--gold)"></div></div></div>');
     bar.appendChild(rci);
     this.els.rciBox = rci;
     this.els.rciR = document.getElementById('rciR');
@@ -403,7 +400,7 @@ const UI = {
       b.classList.toggle('poor', poor);
       b.classList.toggle('active', Main.tool === id);
       const pr = b.querySelector('.price');
-      this._setText(pr, locked ? `🔒Lv${T.levelReq}` : T.shape === 'inspect' ? '免费' : `¥${T.cost.toLocaleString('en-US')}${T.shape === 'building' ? '' : '/格'}`);
+      this._setText(pr, locked ? `🔒Lv${T.levelReq}` : T.shape === 'inspect' ? TR('免费') : `¥${T.cost.toLocaleString('en-US')}${T.shape === 'building' ? '' : TR('/格')}`);
       pr.classList.toggle('no', poor);
     }
   },
@@ -416,29 +413,23 @@ const UI = {
     const T = id && TOOLS[id];
     if (!T) { card.classList.remove('show'); return; }
     const city = Main.city;
-    const unit = T.shape === 'building' ? '' : '/格';
+    const unit = T.shape === 'building' ? '' : TR('/格');
     const poor = city && T.cost > city.money;
     let lock = '';
     if (T.levelReq && city && city.level < T.levelReq) {
       const need = CITY_LEVELS[T.levelReq - 1];
       const gap = Math.max(0, need.pop - city.stats.pop);
-      lock = `<div class="tc-lock">🔒 Lv${T.levelReq}【${need.name}】解锁 · 还差 ${gap.toLocaleString('en-US')} 人口</div>`;
+      lock = TR('<div class="tc-lock">🔒 Lv{0}【{1}】解锁 · 还差 {2} 人口</div>', T.levelReq, need.name, gap.toLocaleString('en-US'));
     }
     let size = '';
     if (T.footprint && T.footprint.length > 1) {
       const fb = footBounds(T.footprint);
-      size = `占地 ${fb.w}×${fb.h}`;
-    } else if (T.shape === 'zone' || T.shape === 'road' || T.shape === 'bulldoze') size = '按住拖画';
+      size = TR('占地 {0}×{1}', fb.w, fb.h);
+    } else if (T.shape === 'zone' || T.shape === 'road' || T.shape === 'bulldoze') size = TR('按住拖画');
     const costLine = paint && paint.n
-      ? `已画 ${paint.n} 格 · ¥${paint.total.toLocaleString('en-US')}`
-      : `¥${T.cost.toLocaleString('en-US')}${unit}${poor ? ` · 还差 ¥${(T.cost - Math.floor(city.money)).toLocaleString('en-US')}` : ''}`;
-    card.innerHTML = `
-      <div class="tc-head"><span class="tc-name sh">${T.icon || ''} ${T.name}</span><span class="num" style="color:var(--text-mute)">快捷键 ${T.key.toUpperCase()}</span></div>
-      ${T.shape === 'inspect' ? '' : `<div class="tc-row"><span>建造</span><span class="num tc-cost" style="color:${poor ? 'var(--red)' : 'var(--gold)'}">${costLine}</span></div>`}
-      ${T.upkeep ? `<div class="tc-row"><span>维护</span><span class="num">¥${T.upkeep}/月</span></div>` : ''}
-      ${size ? `<div class="tc-row"><span>尺寸</span><span>${size}</span></div>` : ''}
-      ${lock}
-      <div>${T.desc || ''}</div>`;
+      ? TR('已画 {0} 格 · ¥{1}', paint.n, paint.total.toLocaleString('en-US'))
+      : `¥${T.cost.toLocaleString('en-US')}${unit}${poor ? TR(' · 还差 ¥{0}', (T.cost - Math.floor(city.money)).toLocaleString('en-US')) : ''}`;
+    card.innerHTML = TR('\n      <div class="tc-head"><span class="tc-name sh">{0} {1}</span><span class="num" style="color:var(--text-mute)">快捷键 {2}</span></div>\n      {3}\n      {4}\n      {5}\n      {6}\n      <div>{7}</div>', T.icon || '', T.name, T.key.toUpperCase(), T.shape === 'inspect' ? '' : TR('<div class="tc-row"><span>建造</span><span class="num tc-cost" style="color:{0}">{1}</span></div>', poor ? 'var(--red)' : 'var(--gold)', costLine), T.upkeep ? TR('<div class="tc-row"><span>维护</span><span class="num">¥{0}/月</span></div>', T.upkeep) : '', size ? TR('<div class="tc-row"><span>尺寸</span><span>{0}</span></div>', size) : '', lock, T.desc || '');
     card.classList.add('show');
     this.layout();
   },
@@ -454,7 +445,7 @@ const UI = {
   updatePaintCost(n, total) {
     const card = this.els.toolCard;
     const el = n && card.classList.contains('show') && card.querySelector('.tc-cost');
-    if (el) { el.textContent = `已画 ${n} 格 · ¥${total.toLocaleString('en-US')}`; return; }
+    if (el) { el.textContent = TR('已画 {0} 格 · ¥{1}', n, total.toLocaleString('en-US')); return; }
     this.renderToolCard(n ? { n, total } : null);
   },
 
@@ -499,18 +490,18 @@ const UI = {
     /* 存档 */
     e.btnSaveNow.addEventListener('click', () => {
       AudioSys.play('click');
-      if (!Main.started) { this.toast('💾', '先就职开市才能保存', 'bad'); return; }
+      if (!Main.started) { this.toast('💾', TR('先就职开市才能保存'), 'bad'); return; }
       Main.save(false);
     });
     e.btnLoadSave.addEventListener('click', () => {
       AudioSys.play('click');
-      if (Main.started && !window.confirm('读取存档会丢失当前未保存的进度，确定吗？')) return;
+      if (Main.started && !window.confirm(TR('读取存档会丢失当前未保存的进度，确定吗？'))) return;
       Main.loadSave();
     });
     e.btnDelSave.addEventListener('click', () => {
       AudioSys.play('click');
-      if (!Main.saveMeta()) { this.toast('🗑️', '还没有存档'); return; }
-      if (window.confirm('确定删除存档吗？此操作不能撤销。')) Main.deleteSave();
+      if (!Main.saveMeta()) { this.toast('🗑️', TR('还没有存档')); return; }
+      if (window.confirm(TR('确定删除存档吗？此操作不能撤销。'))) Main.deleteSave();
     });
     e.btnContinue.addEventListener('click', () => { AudioSys.play('click'); Main.loadSave(); });
     e.taxSlider.addEventListener('input', () => {
@@ -565,15 +556,15 @@ const UI = {
     const m = Main.saveMeta();
     const e = this.els;
     if (!m) {
-      e.saveInfo.textContent = '还没有存档';
+      e.saveInfo.textContent = TR('还没有存档');
       e.continueBox.style.display = 'none';
       return;
     }
     const when = new Date(m.savedAt);
     const ts = `${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
-    const desc = `${m.name} · ${m.date} · Lv${m.level} · 人口 ${(m.pop || 0).toLocaleString('en-US')}`;
-    e.saveInfo.textContent = `当前存档：${desc}（${ts} 保存）`;
-    e.btnContinue.textContent = `继续：${desc}`;
+    const desc = TR('{0} · {1} · Lv{2} · 人口 {3}', m.name, m.date, m.level, (m.pop || 0).toLocaleString('en-US'));
+    e.saveInfo.textContent = TR('当前存档：{0}（{1} 保存）', desc, ts);
+    e.btnContinue.textContent = TR('继续：{0}', desc);
     e.continueBox.style.display = Main.started ? 'none' : 'block';
   },
 
@@ -593,7 +584,7 @@ const UI = {
     AudioSys.init();
     if (AudioSys.setVolume) AudioSys.setVolume(this.settings.vol);
     AudioSys.startMusic();
-    const name = (this.els.cityNameInput.value || '').trim() || '新城';
+    const name = (this.els.cityNameInput.value || '').trim() || TR('新城');
     this.els.cityName.textContent = name;
     this.els.modalStart.style.display = 'none';
     Main.start();
@@ -641,26 +632,28 @@ const UI = {
     const snap = this._monthSnap;
     if (snap) {
       const net = Math.round(city.lastNet || 0);
-      this._setText(e.moneySub, '本月 ' + this._fmtSigned(net, true));
+      this._setText(e.moneySub, TR('本月 ') + this._fmtSigned(net, true));
       this._setClass(e.moneySub, 'sub num ' + (net >= 0 ? 'up' : 'dn'));
     }
     this._setText(e.popVal, pop.toLocaleString('en-US'));
     const hp = Math.round(city.happiness);
     this._setText(e.happyVal, String(hp));
     this._setClass(e.happyVal, 'val num ' + (hp >= 70 ? 'up' : hp >= 45 ? 'warn' : 'dn'));
-    const emp = Math.round((city.stats.employment ?? 1) * 100);
-    this._setText(e.empVal, emp + '%');
-    this._setClass(e.empVal, 'val num ' + (emp >= 85 ? 'up' : emp >= 60 ? 'warn' : 'dn'));
+    const emp = Math.round((city.stats.employment ?? 1) * 100), noWork = !(city.stats.workforce > 0);
+    /* 还没有劳动人口时就业率没有意义：显示 —，不显示 100% */
+    this._setText(e.empVal, noWork ? '—' : emp + '%');
+    this._setClass(e.empVal, 'val num ' + (noWork ? '' : emp >= 85 ? 'up' : emp >= 60 ? 'warn' : 'dn'));
     /* 较上月：▲▼ 符号 + 颜色（色弱也能分辨） */
     const delta = (el, d, unit) => {
       if (!snap) return;
-      this._setText(el, d === 0 ? '持平' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toLocaleString('en-US') + (unit || ''));
+      this._setText(el, d === 0 ? TR('持平') : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toLocaleString('en-US') + (unit || ''));
       this._setClass(el, 'sub num ' + (d > 0 ? 'up' : d < 0 ? 'dn' : ''));
     };
     if (snap) {
       delta(e.popSub, pop - snap.pop);
       delta(e.happySub, hp - snap.happy);
-      delta(e.empSub, emp - snap.emp, '%');
+      if (noWork) { this._setText(e.empSub, '—'); this._setClass(e.empSub, 'sub num'); }
+      else delta(e.empSub, emp - snap.emp, '%');
     }
     e.statMoney.classList.toggle('alert', money < 0);
     this.refreshToolStates(city);
@@ -671,6 +664,43 @@ const UI = {
       this.refreshAlerts(city);
       this.refreshGoals(city);
     }
+  },
+
+  /* 近 12 个月月报（预算面板底部；旧存档没有收支记录的月份显示 —） */
+  _renderMonthTable() {
+    const box = document.getElementById('monthTable');
+    if (!box) return;
+    const H = this.history.slice(-12).reverse();
+    if (!H.length) { box.innerHTML = `<div class="hpNote">${TR('月结后开始记录')}</div>`; return; }
+    const f = v => v == null ? '—' : Math.round(v).toLocaleString('en-US');
+    const sg = v => v == null ? '—' : this._fmtSigned(Math.round(v), true);
+    box.innerHTML = `<table><tr><th>${TR('月份')}</th><th>${TR('收入')}</th><th>${TR('支出')}</th><th>${TR('结余')}</th><th>${TR('人口')}</th></tr>`
+      + H.map(h => `<tr><td>${h.date || '—'}</td><td class="num">${f(h.income)}</td><td class="num">${f(h.expense)}</td>`
+        + `<td class="num" style="color:${(h.net || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">${sg(h.net)}</td><td class="num">${f(h.pop)}</td></tr>`).join('')
+      + '</table>';
+  },
+
+  /* 幸福度构成：目标 = 基础 50 + 各项加减；当前值每月向目标靠近 28% */
+  _renderHappyParts(c) {
+    const box = document.getElementById('happyParts');
+    if (!box) return;
+    const P = c.happyParts;
+    if (!P) { box.innerHTML = `<div class="hpNote">${TR('第一次月结后显示')}</div>`; return; }
+    const NAMES = {
+      base: TR('基础'), edu: TR('教育覆盖'), health: TR('医疗覆盖'), safety: TR('治安覆盖'), leisure: TR('休闲覆盖'),
+      tax: TR('税率'), unemployment: TR('失业'), congestion: TR('交通拥堵'), pollution: TR('污染'), shortage: TR('停水停电'),
+      outbreak: TR('疫情'), bankrupt: TR('财政赤字'), season: TR('季节'), weather: TR('天气'),
+    };
+    const rows = P.filter(([k, v]) => k === 'base' || Math.abs(v) >= 0.5)
+      .sort((a, b) => (a[0] === 'base' ? -1 : b[0] === 'base' ? 1 : b[1] - a[1]));
+    const cur = Math.round(c.happiness), tg = Math.round(c.happyTarget ?? c.happiness);
+    const trend = tg > cur ? '▲' : tg < cur ? '▼' : '=';
+    box.innerHTML = `<div class="hpHead"><span>${TR('目标 {0} · 当前 {1} {2}', tg, cur, trend)}</span></div>`
+      + rows.map(([k, v]) => {
+        const r = Math.round(v), col = k === 'base' ? 'var(--text-dim)' : r > 0 ? 'var(--green)' : r < 0 ? 'var(--red)' : 'var(--text-mute)';
+        return `<div class="hpRow"><span>${NAMES[k] || k}</span><b class="num" style="color:${col}">${k === 'base' ? r : (r > 0 ? '+' : '') + r}</b></div>`;
+      }).join('')
+      + `<div class="hpNote">${TR('当前值每月向目标靠近约 1/4；覆盖率按住宅所在格子计算')}</div>`;
   },
 
   /* 发电/供水容量（扫全图建筑） */
@@ -699,15 +729,15 @@ const UI = {
     }
     if (city.burning.size) {
       const t = city.tiles[city.burning.values().next().value];
-      list.push({ k: 'r', text: `🔥 火灾 ${city.burning.size} 处`, view: null, at: t });
+      list.push({ k: 'r fire', text: TR('🔥 火灾 {0} 处', city.burning.size), view: null, at: t });
     }
-    if (noPow) list.push({ k: 'r', text: `⚡ 停电 ${noPow} 栋`, view: 'power', at: firstPow });
-    if (noWat) list.push({ k: 'r', text: `💧 停水 ${noWat} 栋`, view: 'water', at: firstWat });
-    if (city.bankruptMonths > 0) list.push({ k: 'r', text: '⚠️ 财政赤字 · 服务停摆', panel: 'panelBudget' });
-    if (city.outbreakMonths > 0) list.push({ k: 'r', text: '🦠 疫情中', panel: 'panelStats' });
+    if (noPow) list.push({ k: 'r', text: TR('⚡ 停电 {0} 栋', noPow), view: 'power', at: firstPow });
+    if (noWat) list.push({ k: 'r', text: TR('💧 停水 {0} 栋', noWat), view: 'water', at: firstWat });
+    if (city.bankruptMonths > 0) list.push({ k: 'r', text: TR('⚠️ 财政赤字 · 服务停摆'), panel: 'panelBudget' });
+    if (city.outbreakMonths > 0) list.push({ k: 'r', text: TR('🦠 疫情中'), panel: 'panelStats' });
     const un = city.stats.unemployment || 0;
-    if (city.stats.pop >= 100 && un > 0.3) list.push({ k: 'a', text: `💼 失业 ${Math.round(un * 100)}%`, panel: 'panelStats' });
-    if (jam >= 3) list.push({ k: 'a', text: `🚗 拥堵 ${jam} 处`, view: 'traffic', at: worstJam });
+    if (city.stats.pop >= 100 && un > 0.3) list.push({ k: 'a', text: TR('💼 失业 {0}%', Math.round(un * 100)), panel: 'panelStats' });
+    if (jam >= 3) list.push({ k: 'a', text: TR('🚗 拥堵 {0} 处', jam), view: 'traffic', at: worstJam });
     const sig = list.map(a => a.text).join('|');
     if (sig === this._alertSig) return;
     this._alertSig = sig;
@@ -717,7 +747,7 @@ const UI = {
       const b = document.createElement('button');
       b.className = 'chip ' + a.k;
       b.textContent = a.text;
-      b.title = a.at ? '点击切换视图并定位' : '点击查看详情';
+      b.title = a.at ? TR('点击切换视图并定位') : TR('点击查看详情');
       b.addEventListener('click', () => {
         AudioSys.play('click');
         if (a.view !== undefined && a.view !== (this.view || null)) Main.setView(a.view);
@@ -739,21 +769,30 @@ const UI = {
       const b = t.bld;
       if (b && b.zone && b.level > 0 && (!b.powered || !b.watered)) unpowered++;
     }
-    if (!has('power_coal') && !has('power_wind') && !has('solar')) goals.push({ t: '在路边建一座电厂', h: 'A 火电厂 / S 风电塔' });
-    if (!has('water_plant')) goals.push({ t: '在路边建一座水厂', h: 'D 水厂' });
-    if (zones < 6) goals.push({ t: '涂一片住宅区', h: 'Q 住宅区，按住拖画' });
-    if (unpowered && goals.length < 3) goals.push({ t: `让 ${unpowered} 栋建筑恢复水电`, h: '加建设施或缩短到设施的路程' });
+    if (!has('power_coal') && !has('power_wind') && !has('solar')) goals.push({ t: TR('在路边建一座电厂'), h: TR('A 火电厂 / S 风电塔') });
+    if (!has('water_plant')) goals.push({ t: TR('在路边建一座水厂'), h: TR('D 水厂') });
+    if (zones < 6) goals.push({ t: TR('涂一片住宅区'), h: TR('Q 住宅区，按住拖画') });
+    if (unpowered && goals.length < 3) goals.push({ t: TR('让 {0} 栋建筑恢复水电', unpowered), h: TR('加建设施或缩短到设施的路程') });
+    /* 消防局：正在着火 → 顶到第一条；楼多了还没有 → 提前提醒 */
+    if (!has('fire')) {
+      const F = TOOLS.fire, g = { t: city.burning.size ? TR('🔥 着火了！建一座消防局灭火') : TR('建一座消防局，防止火灾蔓延'), h: TR('民生 → 消防局 · 快捷键 {0} · ¥{1}', F.key.toUpperCase(), F.cost) };
+      let blds = 0;
+      for (const t of city.tiles) if (t.bld && t.bld.zone && t.bld.level > 0) blds++;
+      if (city.burning.size) goals.unshift(g);
+      else if (blds >= 8 && goals.length < 3) goals.push(g);
+    }
     const nx = CITY_LEVELS[city.level];
     if (nx && goals.length < 3) {
       const cd = CITY_LEVELS[city.level - 1];
-      goals.push({ t: `人口达到 ${nx.pop.toLocaleString('en-US')} 进化为【${nx.name}】`, p: clamp((city.stats.pop - cd.pop) / Math.max(1, nx.pop - cd.pop), 0, 1), h: nx.unlock ? '解锁：' + nx.unlock : '' });
+      goals.push({ t: TR('人口达到 {0} 进化为【{1}】', nx.pop.toLocaleString('en-US'), nx.name), p: clamp((city.stats.pop - cd.pop) / Math.max(1, nx.pop - cd.pop), 0, 1), h: nx.unlock ? TR('解锁：') + nx.unlock : '' });
     }
     const popGoal = { pop100: 100, pop500: 500, pop2000: 2000, pop5000: 5000 };
     for (const a of ACHIEVEMENTS) {
       if (goals.length >= 3) break;
       if (city.achievements[a.id]) continue;
-      goals.push({ t: `${a.name}：${a.desc}`, p: popGoal[a.id] ? clamp(city.stats.pop / popGoal[a.id], 0, 1) : undefined, h: `奖励 ¥${a.bonus.toLocaleString('en-US')}` });
+      goals.push({ t: TR('{0}：{1}', a.name, a.desc), p: popGoal[a.id] ? clamp(city.stats.pop / popGoal[a.id], 0, 1) : undefined, h: TR('奖励 ¥{0}', a.bonus.toLocaleString('en-US')) });
     }
+    goals.length = Math.min(goals.length, 3);
     const html = goals.map(g => `<div class="goal"><div class="gl"><span>${g.t}</span>${g.p !== undefined ? `<span class="num">${Math.round(g.p * 100)}%</span>` : ''}</div>${g.p !== undefined ? `<div class="gbar slot"><i style="width:${g.p * 100}%"></i></div>` : ''}${g.h ? `<div style="color:var(--text-mute);font-size:var(--fs-xs)">${g.h}</div>` : ''}</div>`).join('');
     if (html !== this._goalHtml) { this._goalHtml = html; this.els.goalList.innerHTML = html; }
   },
@@ -768,7 +807,7 @@ const UI = {
     set(this.els.rciC, city.demand.C);
     set(this.els.rciI, city.demand.I);
     const pct = v => (v >= 0 ? '+' : '') + Math.round(v * 100) + '%';
-    const tip = `分区需求（中线右侧=需要更多）\n住宅 ${pct(city.demand.R)} · 商业 ${pct(city.demand.C)} · 工业 ${pct(city.demand.I)}`;
+    const tip = TR('分区需求（中线右侧=需要更多）\n住宅 {0} · 商业 {1} · 工业 {2}', pct(city.demand.R), pct(city.demand.C), pct(city.demand.I));
     if (tip !== this._rciTip) { this._rciTip = tip; this.els.rciBox.title = tip; }
   },
 
@@ -784,6 +823,23 @@ const UI = {
     e.incI.textContent = fmt((c.employment?.employedI || 0) * c.taxRate * ECON.incomeIndPerJob);
     e.incT.textContent = fmt(c.lastIncome || 0);
     e.expT.textContent = fmt(c.lastExpense || 0);
+    /* 旅游收入（机场 / 穿梭站）与支出分项 */
+    const av = document.getElementById('incAv');
+    if (av) { av.style.display = c.lastAviation > 0 ? '' : 'none'; av.querySelector('.num').textContent = fmt(c.lastAviation || 0); }
+    const ep = document.getElementById('expParts');
+    if (ep) {
+      const P = c.lastExpParts;
+      if (!P) ep.innerHTML = `<div class="epRow"><span>${TR('第一次月结后显示')}</span></div>`;
+      else {
+        const rows = Object.entries(P).sort((a, b) => b[1][1] - a[1][1]);
+        ep.innerHTML = rows.length ? rows.map(([k, [n, v]]) => {
+          const name = k === 'road' ? TR('道路维护') : (TOOLS[k] ? TOOLS[k].name : k);
+          const cnt = k === 'road' ? TR('{0} 格', n) : '×' + n;
+          return `<div class="epRow"><span>${name} <i>${cnt}</i></span><span class="num">${fmt(v)}</span></div>`;
+        }).join('') : `<div class="epRow"><span>${TR('没有支出')}</span></div>`;
+      }
+    }
+    this._renderMonthTable();
     const net = Math.round(c.lastNet || 0);
     e.netT.textContent = this._fmtSigned(net, true);
     e.netT.style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
@@ -807,7 +863,9 @@ const UI = {
     const emp = Math.round((city.stats.employment ?? 1) * 100);
     this._monthSnap = this._curSnap || { pop: city.stats.pop, happy: hp, emp };
     this._curSnap = { pop: city.stats.pop, happy: hp, emp };
-    this.history.push({ pop: city.stats.pop, money: Math.floor(city.money), happy: hp, net: Math.round(city.lastNet || 0) });
+    this.history.push({ pop: city.stats.pop, money: Math.floor(city.money), happy: hp, net: Math.round(city.lastNet || 0),
+      income: Math.round(city.lastIncome || 0), expense: Math.round(city.lastExpense || 0),
+      date: `${city.year}.${String(city.month || 1).padStart(2, '0')}` });
     if (this.history.length > 24) this.history.shift();
     this.refreshBudget();
     if (this.els.panelStats.classList.contains('show')) this.refreshStats();
@@ -838,7 +896,7 @@ const UI = {
     e.spMoneyV.textContent = '¥' + Math.floor(c.money).toLocaleString('en-US');
     e.spHappyV.textContent = Math.round(c.happiness);
     e.spNetV.textContent = this._fmtSigned(Math.round(c.lastNet || 0), true);
-    e.sparkNote.textContent = H.length < 2 ? '月结后开始记录趋势' : `近 ${H.length} 个月 · 彩色段为最近 3 个月`;
+    e.sparkNote.textContent = H.length < 2 ? TR('月结后开始记录趋势') : TR('近 {0} 个月 · 彩色段为最近 3 个月', H.length);
     const setBar = (bar, val, lab) => {
       val = clamp(val, 0, 1);
       bar.style.width = (val * 100) + '%';
@@ -852,13 +910,14 @@ const UI = {
       setBar(e.bPol, d.pollution, e.vPol);
       setBar(e.bCong, d.congestion, e.vCong);
     }
+    this._renderHappyParts(c);
     const { powerCap, waterCap } = this.supplyCaps(c);
     e.powerT.textContent = `${Math.round(c.stats.powerUse)} / ${powerCap}`;
     e.powerT.style.color = c.stats.powerUse > powerCap ? 'var(--red)' : 'var(--text)';
     e.waterT.textContent = `${Math.round(c.stats.waterUse)} / ${waterCap}`;
     e.waterT.style.color = c.stats.waterUse > waterCap ? 'var(--red)' : 'var(--text)';
     e.jobsT.textContent = `${c.stats.jobs} / ${c.stats.workforce}`;
-    e.unempT.textContent = Math.round(c.stats.unemployment * 100) + '%';
+    e.unempT.textContent = c.stats.workforce > 0 ? Math.round(c.stats.unemployment * 100) + '%' : '—';
     let nR = 0, nC = 0, nI = 0;
     for (const t of c.tiles) {
       const b = t.bld;
@@ -911,20 +970,21 @@ const UI = {
     let ding = false;
     while (city.events.length) {
       const ev = city.events.shift();
+      if (ev.kind === 'info') { this._logPush(ev.icon, ev.text, ev.kind, ev, true); continue; }   // 天气 / 季节：只记消息中心，不弹窗
       this.toast(ev.icon, ev.text, ev.kind, ev);
       if (ev.ding) ding = true;
     }
     if (ding) AudioSys.play('achievement');
   },
 
-  _logPush(icon, text, kind, ev) {
+  _logPush(icon, text, kind, ev, quiet) {
     const c = Main.city;
     const when = ev && ev.year ? `${ev.year}.${String(ev.month).padStart(2, '0')}` : c ? `${c.year}.${String(c.month || 1).padStart(2, '0')}` : '';
     const last = this.log[0];
     if (last && last.text === text && last.when === when) { last.n++; if (ev && ev.x !== undefined) { last.x = ev.x; last.y = ev.y; } }
     else this.log.unshift({ icon, text, kind: kind || '', when, n: 1, x: ev ? ev.x : undefined, y: ev ? ev.y : undefined });
     if (this.log.length > 50) this.log.pop();
-    if (!this.els.panelMsgs.classList.contains('show')) this.unread++;
+    if (!quiet && !this.els.panelMsgs.classList.contains('show')) this.unread++;
     this.renderMsgs(this.els.panelMsgs.classList.contains('show'));
   },
 
@@ -935,15 +995,15 @@ const UI = {
     dot.classList.toggle('show', this.unread > 0);
     if (!this.els.panelMsgs.classList.contains('show')) return;
     const box = this.els.msgList;
-    if (!this.log.length) { box.innerHTML = '<div class="msgEmpty">暂无消息</div>'; return; }
+    if (!this.log.length) { box.innerHTML = TR('<div class="msgEmpty">暂无消息</div>'); return; }
     box.innerHTML = '';
     for (const m of this.log) {
       const d = document.createElement('div');
-      d.className = 'msgItem ' + m.kind;
+      d.className = 'msgItem ' + (m.kind === 'fire' ? 'bad' : m.kind);
       d.innerHTML = `<span class="mbar"></span><span class="mt">${m.icon} ${m.text}${m.n > 1 ? `<span class="x">×${m.n}</span>` : ''}<br><span class="when num">${m.when}</span></span>`;
       if (m.x !== undefined) {
         const b = document.createElement('button');
-        b.textContent = '定位';
+        b.textContent = TR('定位');
         b.addEventListener('click', () => { AudioSys.play('click'); Main.locate(m.x, m.y); });
         d.appendChild(b);
       }
@@ -968,18 +1028,22 @@ const UI = {
       }
     }
     const t = document.createElement('div');
-    t.className = 'toast card' + (kind ? ' ' + kind : '');
+    t.className = 'toast card' + (kind === 'fire' ? ' bad fire' : kind ? ' ' + kind : '');
     t.dataset.text = text;
     t.innerHTML = `<span>${icon}</span><span>${text}</span>`;
     if (ev && ev.x !== undefined) {
       const b = document.createElement('button');
-      b.textContent = '定位';
+      b.textContent = TR('定位');
       b.addEventListener('click', () => { AudioSys.play('click'); Main.locate(ev.x, ev.y); });
       t.appendChild(b);
     }
-    box.appendChild(t);
-    while (box.children.length > 4) box.firstChild.remove();
-    t._timer = setTimeout(() => this._toastOut(t), kind === 'bad' ? 7000 : kind === 'gold' ? 5500 : 4200);
+    /* 火灾警告：红底置顶、停留更久，挤掉的是别的消息 */
+    if (kind === 'fire') box.insertBefore(t, box.firstChild); else box.appendChild(t);
+    while (box.children.length > 4) {
+      const old = Array.from(box.children).find(x => !x.classList.contains('fire') && x !== t) || box.lastChild;
+      old.remove();
+    }
+    t._timer = setTimeout(() => this._toastOut(t), kind === 'fire' ? 14000 : kind === 'bad' ? 7000 : kind === 'gold' ? 5500 : 4200);
   },
   _toastOut(t) { t.classList.add('out'); setTimeout(() => t.remove(), 400); },
 
@@ -987,8 +1051,9 @@ const UI = {
   /* 状态关键词着色：异常红 / 正常绿 / 警告橙 */
   _ttColor(s) {
     return s
-      .replace(/(停水停电|停电|停水|🔥着火|故障中|已废弃|需推平重建)/g, '<span style="color:#ff6b5e">$1</span>')
-      .replace(/(苦闷\d+\/\d+)/g, '<span style="color:#ffc857">$1</span>')
+      /* 中英两种说法都上色（英文见 i18n.js） */
+      .replace(/(停水停电|停电|停水|🔥着火|故障中|已废弃|需推平重建|no power or water|no power|no water|🔥 on fire|broken down|abandoned|bulldoze to rebuild)/g, '<span style="color:#ff6b5e">$1</span>')
+      .replace(/(苦闷\d+\/\d+|unhappy \d+\/\d+)/g, '<span style="color:#ffc857">$1</span>')
       .replace(/✗/g, '<span style="color:#ff6b5e">✗</span>')
       .replace(/✓/g, '<span style="color:#7dd87d">✓</span>');
   },
@@ -1013,18 +1078,16 @@ const UI = {
       el = document.createElement('div');
       el.id = 'monthBrief';
       el.className = 'hud card';
+      el.title = TR('点击查看近 12 个月月报');
+      el.addEventListener('click', () => { AudioSys.play('click'); this.openPanel(this.els.panelBudget); this.refreshBudget(); el.classList.remove('show'); });
       document.body.appendChild(el);
     }
     const nc = info.net >= 0 ? 'var(--green)' : 'var(--red)';
     const pc = info.popDelta >= 0 ? 'var(--green)' : 'var(--red)';
-    el.innerHTML = `<h4>📅 ${info.date} 月报</h4>
-      <div class="mb-row"><span>收入</span><b class="num" style="color:var(--green)">+¥${info.income.toLocaleString('en-US')}</b></div>
-      <div class="mb-row"><span>支出</span><b class="num" style="color:var(--red)">−¥${info.expense.toLocaleString('en-US')}</b></div>
-      <div class="mb-row"><span>结余</span><b class="num" style="color:${nc}">${this._fmtSigned(info.net, true)}</b></div>
-      <div class="mb-row"><span>人口</span><b class="num">${info.pop.toLocaleString('en-US')} <span style="color:${pc}">(${info.popDelta >= 0 ? '+' : ''}${info.popDelta})</span></b></div>`;
+    el.innerHTML = TR('<h4>📅 {0} 月报</h4>\n      <div class="mb-row"><span>收入</span><b class="num" style="color:var(--green)">+¥{1}</b></div>\n      <div class="mb-row"><span>支出</span><b class="num" style="color:var(--red)">−¥{2}</b></div>\n      <div class="mb-row"><span>结余</span><b class="num" style="color:{3}">{4}</b></div>\n      <div class="mb-row"><span>人口</span><b class="num">{5} <span style="color:{6}">({7}{8})</span></b></div>', info.date, info.income.toLocaleString('en-US'), info.expense.toLocaleString('en-US'), nc, this._fmtSigned(info.net, true), info.pop.toLocaleString('en-US'), pc, info.popDelta >= 0 ? '+' : '', info.popDelta);
     el.classList.add('show');
     clearTimeout(this._mbTimer);
-    this._mbTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    this._mbTimer = setTimeout(() => el.classList.remove('show'), 6000);
   },
 
   /* ============================================================

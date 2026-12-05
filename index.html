@@ -348,6 +348,29 @@
   #photoShot.show { display: block; }
   #photoShot img { display: block; width: 100%; max-height: calc(180px * var(--ui)); object-fit: contain; background: #000; margin-bottom: 4px; }
   #photoShot .cap { word-break: break-all; }
+  /* 语言切换（开局弹窗右上角） */
+  #modalStart .modal { position: relative; }
+  #langSwitch { position: absolute; top: 10px; right: 12px; display: flex; gap: 4px; }
+  #langSwitch button { padding: 2px 8px; font-size: var(--fs-xs); }
+
+  /* 开局引导：遮罩调淡，能看见地图 */
+  #modalStart { background: rgba(5, 8, 16, 0.22); }
+  /* 火灾警告：红底置顶 */
+  .toast.fire { background: rgba(120, 28, 20, 0.96); border-left-color: #ff8a5e; color: #fff; font-weight: 700; }
+  .chip.fire { animation: chipPulse 1.1s ease-in-out infinite; }
+  @keyframes chipPulse { 50% { filter: brightness(1.45); } }
+  /* 面板：小标题、幸福度构成、支出分项、月报表 */
+  .panel .subTtl { font-size: var(--fs-sm); color: var(--gold); margin: 2px 0 4px; }
+  #happyParts .hpHead { font-size: var(--fs-sm); color: var(--text); margin-bottom: 2px; }
+  #happyParts .hpRow, #expParts .epRow { display: flex; justify-content: space-between; font-size: var(--fs-xs); padding: 1px 0 1px 10px; color: var(--text-dim); }
+  #expParts .epRow i { font-style: normal; color: var(--text-mute); }
+  .hpNote { font-size: var(--fs-xs); color: var(--text-mute); margin-top: 3px; }
+  #monthTable { max-height: calc(170px * var(--ui)); overflow-y: auto; }
+  #monthTable table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+  #monthTable th { color: var(--text-mute); font-weight: 400; text-align: right; padding: 1px 3px; }
+  #monthTable td { text-align: right; padding: 1px 3px; border-top: 1px solid var(--divider); }
+  #monthTable th:first-child, #monthTable td:first-child { text-align: left; }
+  #monthBrief { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -434,8 +457,10 @@
   <div class="row"><span class="lab">住宅税收入</span><span class="num" id="incR">¥0</span></div>
   <div class="row"><span class="lab">商业税收入</span><span class="num" id="incC">¥0</span></div>
   <div class="row"><span class="lab">工业税收入</span><span class="num" id="incI">¥0</span></div>
+  <div class="row" id="incAv" style="display:none"><span class="lab">旅游收入</span><span class="num">¥0</span></div>
   <div class="row"><span class="lab">月总收入</span><span class="num up" id="incT">¥0</span></div>
   <div class="row"><span class="lab">月总支出</span><span class="num dn" id="expT">¥0</span></div>
+  <div id="expParts"></div>
   <div class="row"><span class="lab">月结余</span><span class="num" id="netT">¥0</span></div>
   <div class="row"><span class="lab">较上月</span><span class="num" id="netDelta" style="color:var(--text-mute)">—</span></div>
   <div style="margin:8px 0 2px">
@@ -446,6 +471,9 @@
   <div class="row"><span class="lab">税率（%）：<b id="taxLabel" class="num">9</b></span><span style="color:var(--text-mute);font-size:var(--fs-xs)">9% 为心理平衡点</span></div>
   <input type="range" id="taxSlider" min="0" max="20" step="1" value="9">
   <div class="hint">高税收来钱快但市民会不高兴；赤字时民生服务停摆。</div>
+  <div class="sep"></div>
+  <div class="subTtl">📅 近 12 个月月报</div>
+  <div id="monthTable"></div>
 </div>
 
 <!-- 统计面板（含 24 个月趋势） -->
@@ -458,6 +486,9 @@
     <div class="spark"><span class="sl">月结余</span><svg id="spNet" viewBox="0 0 150 28" preserveAspectRatio="none"></svg><b class="num" id="spNetV">0</b></div>
     <div class="sparkNote" id="sparkNote">近 24 个月 · 月结后开始记录</div>
   </div>
+  <div class="sep"></div>
+  <div class="subTtl">😊 幸福度构成</div>
+  <div id="happyParts"></div>
   <div class="sep"></div>
   <div class="row"><span class="lab">城市等级</span><span class="num" id="lvStat" style="color:var(--gold)">Lv1 荒野营地</span></div>
   <div class="hbarRow"><div class="hl"><span>进化进度（人口）</span><span id="vLv" class="num">0 / 100</span></div><div class="hbar slot"><i class="hf-lv" id="bLv"></i></div></div>
@@ -495,6 +526,7 @@
 <!-- 开局弹窗：三步引导 -->
 <div class="modalWrap" id="modalStart">
   <div class="modal card">
+    <div id="langSwitch"><button data-lang="zh">中文</button><button data-lang="en">EN</button></div>
     <div class="stepDots"><i class="on"></i><i></i><i></i></div>
     <div class="step" data-step="1">
       <h1>方块市长</h1>
@@ -511,14 +543,14 @@
     <div class="step" data-step="2" style="display:none">
       <h2>第一步 · 修路</h2>
       <div class="sub" style="letter-spacing:2px">道 路 是 城 市 的 血 脉</div>
-      <p>按 <span class="kbd">1</span> 选择道路，按住左键在草地上拖画。建筑必须<b>邻路</b>，水电也沿路网传播。</p>
-      <p class="hint">初始道路已经铺在市政厅门前。看不全地图？按 <span class="kbd">I</span> 切到浏览模式，左键拖动即可平移。</p>
+      <p data-i18n="start2">按 <span class="kbd">1</span> 选择道路，按住左键在草地上拖画。建筑必须<b>邻路</b>，水电也沿路网传播。</p>
+      <p class="hint" data-i18n="start2hint">初始道路已经铺在市政厅门前。看不全地图？按 <span class="kbd">I</span> 切到浏览模式，左键拖动即可平移。</p>
       <button class="bigBtn" id="btnStep2">下 一 步</button>
     </div>
     <div class="step" data-step="3" style="display:none">
       <h2>第二步 · 通电通水，涂分区</h2>
       <div class="sub" style="letter-spacing:2px">楼 房 会 自 己 长 出 来</div>
-      <p><span class="kbd">A</span> 火电厂、<span class="kbd">D</span> 水厂要建在路边；再用 <span class="kbd">Q</span> 涂住宅区，邻路且通水电的空地会自动长楼。</p>
+      <p data-i18n="start3"><span class="kbd">A</span> 火电厂、<span class="kbd">D</span> 水厂要建在路边；再用 <span class="kbd">Q</span> 涂住宅区，邻路且通水电的空地会自动长楼。</p>
       <p class="hint">左上角的"市长目标"会一步步提示你接下来做什么。</p>
       <button class="bigBtn" id="btnStart">就 职 开 市</button>
     </div>
@@ -529,17 +561,17 @@
 <div class="modalWrap" id="modalHelp" style="display:none">
   <div class="modal card">
     <h2>操作说明</h2>
-    <p class="hint">
+    <p class="hint" data-i18n="help1">
       <span class="kbd">左键</span>建造/涂色（道路与分区可按住拖画）<br>
       <span class="kbd">I / Esc</span>浏览模式：左键拖动平移　<span class="kbd">右键拖动</span>旋转　<span class="kbd">滚轮</span>缩放<br>
       <span class="kbd">中键 / 空格+左键</span>任意模式下平移　<span class="kbd">方向键</span>移动视角　<span class="kbd">, .</span>旋转　<span class="kbd">Home</span>回到开局视角
     </p>
     <div class="keyTable" id="helpKeys"></div>
-    <p class="hint">
+    <p class="hint" data-i18n="help2">
       <span class="kbd">H</span>交通视图　<span class="kbd">O</span>循环覆盖视图　<span class="kbd">P</span>建筑图鉴　<span class="kbd">F</span>拍照模式　<span class="kbd">F2</span>暂停/继续　<span class="kbd">F3</span>调试信息<br>
       <span class="kbd">Esc</span>依次关闭：弹窗 → 面板 → 当前工具
     </p>
-    <p class="hint">💡 水电沿<b>路网</b>传播：设施必须邻路，容量有限，末端建筑会先断供。</p>
+    <p class="hint" data-i18n="help3">💡 水电沿<b>路网</b>传播：设施必须邻路，容量有限，末端建筑会先断供。</p>
     <div class="closeRow"><button id="btnHelpClose">知道了</button></div>
   </div>
 </div>
@@ -548,12 +580,16 @@
 <div class="modalWrap" id="modalSettings" style="display:none">
   <div class="modal card">
     <h2>⚙️ 设置</h2>
+    <div class="setRow"><span>语言 / Language</span><span class="opts" id="optLang">
+      <button data-lang="zh">中文</button><button data-lang="en">English</button></span></div>
     <div class="setRow"><span>界面缩放</span><span class="opts" id="optScale">
       <button data-v="0.9">90%</button><button data-v="1">100%</button><button data-v="1.15">115%</button><button data-v="1.3">130%</button></span></div>
     <div class="setRow"><span>音量</span><span class="opts" id="optVol">
       <button data-v="0">静音</button><button data-v="0.25">低</button><button data-v="0.5">中</button><button data-v="0.8">高</button></span></div>
     <div class="setRow"><span>一天时长（昼夜循环）</span><span class="opts" id="optDay">
       <button data-v="24">24 秒</button><button data-v="40">40 秒</button><button data-v="60">60 秒</button><button data-v="90">90 秒</button></span></div>
+    <div class="setRow"><span>夜间亮度</span><span class="opts" id="optNight">
+      <button data-v="0">暗</button><button data-v="1">标准</button><button data-v="2">亮</button></span></div>
     <div class="setRow"><span>建筑阴影</span><span class="opts" id="optShadow">
       <button data-v="0">关</button><button data-v="1024">低</button><button data-v="2048">高</button></span></div>
     <div class="setRow"><span>方块建筑</span><span class="opts" id="optVoxel">
@@ -585,25 +621,26 @@
     document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.29.1/babylon.js"><\/script>');
   }
 </script>
-<script src="js/system.js?v=84"></script>
-<script src="js/audio.js?v=84"></script>
-<script src="js/city.js?v=84"></script>
-<script src="js/traffic.js?v=84"></script>
-<script src="js/buildings.js?v=84"></script>
-<script src="js/voxel/textures.js?v=84"></script>
-<script src="js/voxel/shapes.js?v=84"></script>
-<script src="js/voxel/mesher.js?v=84"></script>
-<script src="js/voxel/school.js?v=84"></script>
-<script src="js/voxel/civic.js?v=84"></script>
-<script src="js/voxel/public.js?v=84"></script>
-<script src="js/voxel/infra.js?v=84"></script>
-<script src="js/voxel/zones.js?v=84"></script>
-<script src="js/voxel/nature.js?v=84"></script>
-<script src="js/voxel/props.js?v=84"></script>
-<script src="js/world.js?v=84"></script>
-<script src="js/fx.js?v=84"></script>
-<script src="js/ui.js?v=84"></script>
-<script src="js/photo.js?v=84"></script>
-<script src="js/main.js?v=84"></script>
+<script src="js/i18n.js?v=86"></script>
+<script src="js/system.js?v=86"></script>
+<script src="js/audio.js?v=86"></script>
+<script src="js/city.js?v=86"></script>
+<script src="js/traffic.js?v=86"></script>
+<script src="js/buildings.js?v=86"></script>
+<script src="js/voxel/textures.js?v=86"></script>
+<script src="js/voxel/shapes.js?v=86"></script>
+<script src="js/voxel/mesher.js?v=86"></script>
+<script src="js/voxel/school.js?v=86"></script>
+<script src="js/voxel/civic.js?v=86"></script>
+<script src="js/voxel/public.js?v=86"></script>
+<script src="js/voxel/infra.js?v=86"></script>
+<script src="js/voxel/zones.js?v=86"></script>
+<script src="js/voxel/nature.js?v=86"></script>
+<script src="js/voxel/props.js?v=86"></script>
+<script src="js/world.js?v=86"></script>
+<script src="js/fx.js?v=86"></script>
+<script src="js/ui.js?v=86"></script>
+<script src="js/photo.js?v=86"></script>
+<script src="js/main.js?v=86"></script>
 </body>
 </html>

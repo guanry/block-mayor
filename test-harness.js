@@ -11,7 +11,7 @@ const vm = require('vm');
 
 const ROOT = __dirname;
 const ctx = vm.createContext({ console, Math, Date, performance: { now: () => Date.now() } });
-for (const f of ['js/system.js', 'js/city.js', 'js/traffic.js']) {
+for (const f of ['js/i18n.js', 'js/system.js', 'js/city.js', 'js/traffic.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 }
 vm.runInContext(`

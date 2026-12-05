@@ -58,7 +58,7 @@ const sandbox = {
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-for (const f of ['js/system.js', 'js/city.js', 'js/buildings.js', 'js/world.js']) {
+for (const f of ['js/i18n.js', 'js/system.js', 'js/city.js', 'js/buildings.js', 'js/world.js']) {
   vm.runInContext(fs.readFileSync(base + f, 'utf8'), sandbox, { filename: f });
 }
 const C = expr => vm.runInContext(expr, sandbox, { filename: 'smoke' });
