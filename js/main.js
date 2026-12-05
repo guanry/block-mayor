@@ -16,6 +16,7 @@ const Main = {
   cityDirty: false,
   _hoverKey: '', _simPending: false,   // 悬停预览缓存键 / 拖画后待重算
   _keys: {}, _drag: null, _lastHover: 0, _hudT: 0, _mmT: 0, _heatT: 0,
+  _carSyncState: '', _carSyncDirty: true,   // 车辆同步：上次状态 / 是否需要强制重同步
 
   /* ============================================================
    * 启动
@@ -71,10 +72,22 @@ const Main = {
       savedAt: Date.now(),
     };
     const meta = { name: data.name, date: `${c.year}.${String(c.month || 1).padStart(2, '0')}`, pop: c.stats.pop || 0, level: c.level, savedAt: data.savedAt };
+    /* 两个 key 分两次写，中间可能因配额不足失败。任一步失败都必须回滚，
+       否则会出现"主存档已更新、meta 还是旧日期/人口"的半截状态。 */
+    const prevSave = localStorage.getItem(SAVE_KEY);
+    const prevMeta = localStorage.getItem(SAVE_META_KEY);
+    const restore = () => {
+      try {
+        if (prevSave == null) localStorage.removeItem(SAVE_KEY); else localStorage.setItem(SAVE_KEY, prevSave);
+        if (prevMeta == null) localStorage.removeItem(SAVE_META_KEY); else localStorage.setItem(SAVE_META_KEY, prevMeta);
+      } catch (e) { /* 配额已满时连回滚都写不进去，尽力而为 */ }
+    };
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       localStorage.setItem(SAVE_META_KEY, JSON.stringify(meta));
     } catch (err) {
+      restore();
+      UI.refreshSaveInfo();
       UI.toast('⚠️', TR('保存失败：浏览器存储空间不足或被禁用'), 'bad');
       return false;
     }
@@ -417,11 +430,14 @@ const Main = {
     Photo.update(dt);                  // 拍照模式：定格时刻 / 环绕运镜
     World.updateDayNight(this.dayProgress);
 
-    /* 交通（含拥堵回写） */
-    if (this.started) {
-      World.syncCars(this.traffic.cars);
-    } else {
-      World.syncCars([]);
+    /* 交通（含拥堵回写）
+       暂停时车辆位置不变，没必要每帧重算 thin instance 矩阵；
+       仅在模拟运行、开局状态切换、或城市网格重建过后同步一次。 */
+    const carState = this.started ? 'on' : 'off';
+    if ((this.started && this.speed > 0) || this._carSyncState !== carState || this._carSyncDirty) {
+      World.syncCars(this.started ? this.traffic.cars : []);
+      this._carSyncState = carState;
+      this._carSyncDirty = false;
     }
     /* 航空：航班起降 */
     /* 暂停时飞机停在原处（只停更新，照常绘制） */
@@ -471,6 +487,7 @@ const Main = {
       this.cityDirty = false;
       this._hoverKey = '';
       World.syncCity();
+      this._carSyncDirty = true;      // 车辆 thin instance 模板随城市重建，需要补一次同步
       UI.drawMinimap(city, this.view);
     }
 

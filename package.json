@@ -1,0 +1,13 @@
+{
+  "name": "block-mayor",
+  "version": "3.14.2",
+  "private": true,
+  "description": "方块市长 BLOCK MAYOR —— 体素方块风城市模拟游戏（Babylon.js + 原生 JS）",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "serve": "python -m http.server 8088"
+  },
+  "keywords": ["game", "city-builder", "voxel", "babylonjs"],
+  "license": "UNLICENSED"
+}
